@@ -62,10 +62,47 @@ test("Demo Mode gates the pipeline, scopes portfolio links and exits to the live
     await act(async () => finish());
     await settle("Juniper Court");
     expect(target.querySelectorAll("tbody tr")).toHaveLength(4);
+    expect(target.querySelector(`a[href="/demo/guide"]`).textContent).toContain("User Guide");
+    expect(target.querySelector(`a[href="/demo/guide#pipeline"]`).target).toBe("_blank");
     expect(target.querySelector('a[href="/demo/deals/0"]')).toBeTruthy();
     expect(target.querySelector('a[href="/demo/team"]')).toBeNull();
     expect(target.querySelector('a[href="/"]').textContent).toContain("Exit Demo Mode");
     expect(paths.every((p) => p.startsWith("/api/demo/"))).toBe(true);
+  } finally {
+    await act(async () => root.unmount());
+    target.remove();
+    vi.unstubAllGlobals();
+    window.history.replaceState(null, "", "/");
+  }
+});
+
+test("guide searches chapter bodies, clears and navigates in demo mode", async () => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  window.history.replaceState(null, "", "/demo/guide#demo");
+  vi.stubGlobal("scrollTo", vi.fn());
+  const { default: App } = await import("@/App");
+  const target = document.createElement("div");
+  document.body.append(target);
+  const root = createRoot(target);
+  try {
+    await act(async () => root.render(<App />));
+    expect(target.querySelector("article").textContent).toContain("Juniper Court");
+    expect(target.querySelector("a[download]").pathname).toBe("/LIHTC-User-Guide.pdf");
+    const input = target.querySelector("input");
+    const search = async (text) =>
+      act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, text);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    await search("XLSX");
+    expect(target.querySelector("h2").textContent).toBe("Deal package");
+    await search("unfindable");
+    expect(target.textContent).toContain("No matching chapters");
+    await act(async () => target.querySelector('[aria-label="Clear search"]').click());
+    expect(target.querySelectorAll("nav button")).toHaveLength(14);
+    await act(async () => target.querySelector("nav button").click());
+    expect(target.querySelector("h2").textContent).toBe("Quick start");
+    expect(location.hash).toBe("#start");
   } finally {
     await act(async () => root.unmount());
     target.remove();

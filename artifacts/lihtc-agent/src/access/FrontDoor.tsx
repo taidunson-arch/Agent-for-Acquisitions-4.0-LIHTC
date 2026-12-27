@@ -1,3 +1,4 @@
+import {appBase,demoBase,inDemo} from "@/lib/portfolio-mode";
 import { ArrowUpRight, Landmark, LockKeyhole } from "lucide-react";
 import { Link } from "wouter";
 import "./door.css";
@@ -100,6 +101,7 @@ export function FrontDoor() {
             <Link className="text-sm underline underline-offset-4" href="/sign-up">
               Create account
             </Link>
+            <a className="text-sm underline underline-offset-4" target="_blank" rel="noopener" href={`${inDemo?demoBase:appBase}/guide`}>User Guide</a>
           </div>
           <div className="mt-7 text-xs text-muted-foreground">Practitioner reference only. Not legal, tax or financial advice.</div>
         </article>

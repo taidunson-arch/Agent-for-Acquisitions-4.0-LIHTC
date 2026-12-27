@@ -17,6 +17,7 @@ import { Toaster } from "@/components/ui/toaster";
 import BuyBoxes from "@/pages/buy-boxes";
 import Compare from "@/pages/compare";
 import Concentration from "@/pages/concentration";
+import Guide from "@/pages/guide";
 import Dashboard from "@/pages/dashboard";
 import DealPage from "@/pages/deal";
 import Intake from "@/pages/intake";
@@ -160,7 +161,7 @@ function Providers() {
 export default function App() {
   return (
     <WouterRouter base={basePath}>
-      <Providers />
+      <Switch><Route path="/guide" component={Guide}/><Route component={Providers}/></Switch>
     </WouterRouter>
   );
 }

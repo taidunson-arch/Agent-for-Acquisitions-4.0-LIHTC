@@ -48,7 +48,7 @@ function Workbench({ deal }: { deal: Deal }) {
     const leave = (e: MouseEvent) => {
       if (e.ctrlKey || e.metaKey || e.shiftKey || !(e.target instanceof Element)) return;
       const link = e.target.closest("a[href]");
-      if (link && !link.hasAttribute("download") && !link.hasAttribute("data-mode-switch") && !confirm("Discard unsaved input changes and leave this deal?")) {
+      if (link && link.getAttribute("target") !== "_blank" && !link.hasAttribute("download") && !link.hasAttribute("data-mode-switch") && !confirm("Discard unsaved input changes and leave this deal?")) {
         e.preventDefault();
         e.stopPropagation();
       }

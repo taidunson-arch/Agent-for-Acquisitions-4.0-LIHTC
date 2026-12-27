@@ -1,12 +1,14 @@
 import {ModeSwitch} from "./demo-mode";
-import {inDemo} from "@/lib/portfolio-mode";
+import {appBase,demoBase,inDemo} from "@/lib/portfolio-mode";
 import { useClerk, useUser } from "@clerk/react";
-import { Columns3, FolderInput, Landmark, LayoutGrid, ListFilter, Menu, PieChart, ShieldCheck, Users } from "lucide-react";
+import { BookOpen, CircleHelp, Columns3, FolderInput, Landmark, LayoutGrid, ListFilter, Menu, PieChart, ShieldCheck, Users } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 import { useAccess } from "@/lib/identity";
 
+const guide = `${inDemo ? demoBase : appBase}/guide`;
+const topics: Record<string,string> = { "/":"start", "/pipeline":"pipeline", "/intake":"intake", "/buy-boxes":"buy-boxes", "/compare":"portfolio", "/concentration":"portfolio", "/committee":"committee", "/team":"team" };
 const NAV = [
   { href: "/", label: "Command", icon: LayoutGrid },
   { href: "/pipeline", label: "Pipeline", icon: ListFilter },
@@ -64,6 +66,7 @@ export function Shell({ children }: { children: ReactNode }) {
               </Link>
             );
           })}
+          <a href={guide} target="_blank" rel="noopener" className="flex gap-3 items-center mt-2 border-t border-sidebar-border px-5 py-3 text-sm text-sidebar-accent-foreground hover:bg-sidebar-accent"><BookOpen size={17}/>User Guide</a>
         </nav>
         <div className="p-5 border-t border-sidebar-border">
           {!inDemo && <div className="hidden md:block mb-4 text-gold [&_a]:border-gold/50 [&_a:hover]:bg-sidebar-accent"><ModeSwitch/></div>}
@@ -81,7 +84,9 @@ export function Shell({ children }: { children: ReactNode }) {
         </button>
         {!inDemo && <ModeSwitch/>}
         </div>
-        <main className="p-4 md:p-8 max-w-[1240px]">{children}</main>
+        <main className="p-4 md:p-8 max-w-[1240px]">
+          <a className="flex items-center gap-1.5 w-fit ml-auto mb-3 text-sm underline underline-offset-4 print:hidden" href={`${guide}#${loc.startsWith("/deals/") ? "underwrite" : topics[loc] ?? "help"}`} target="_blank" rel="noopener"><CircleHelp size={15}/>Help for this screen</a>
+          {children}</main>
       </div>
     </div>
   );

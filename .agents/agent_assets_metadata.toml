@@ -14,3 +14,17 @@ mtime_ms = 1798395411348
 storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:22f5437c-9fad-4285-89f7-919b76ab9127/9ca3da10-39ed-4f71-abd3-a51e01cbe23b/373d7eb6-99c4-4d9d-bf5a-7fa817b81e85"
 storage_version_token = "1798395445012232"
 content_type = "text/html"
+
+[[outputs]]
+id = "Vkd5uh-Sm8b9Q0k6HSf2A"
+uri = "file://artifacts/lihtc-agent/public/LIHTC-User-Guide.pdf"
+type = "pdf"
+title = "ACQ/4.0 LIHTC User Guide"
+description = "15 printable pages, including a quick start, four-property demo walkthrough and committee instructions."
+logical_id = "faf0c725-44b5-4740-bb88-fb5f230ac3e9"
+content_hash = "sha256:7c971f430c077d43e5fca83461aa981bb4f11ad1ced56ef6b054d9d771d46c81"
+size = 132271
+mtime_ms = 1798402664271
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:22f5437c-9fad-4285-89f7-919b76ab9127/faf0c725-44b5-4740-bb88-fb5f230ac3e9/7ea16940-e9e8-4a3d-87d2-6d7f237c7878"
+storage_version_token = "1798402686903060"
+content_type = "application/pdf"
