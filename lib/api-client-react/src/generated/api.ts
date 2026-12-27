@@ -41,6 +41,7 @@ import type {
   MemberInput,
   Portfolio,
   SignatureInput,
+  StartDemo200,
   Team,
   Template
 } from './api.schemas';
@@ -91,6 +92,78 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getStartDemoUrl = () => {
+
+
+
+
+  return `/api/demo/start`
+}
+
+/**
+ * Initialize the authenticated firm's isolated practice portfolio once. The demo API mirrors portfolio operations under /api/demo/api, excluding membership management.
+ */
+export const startDemo = async ( options?: Parameters<typeof customFetch>[1]): Promise<StartDemo200> => {
+
+  return customFetch<StartDemo200>(getStartDemoUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getStartDemoMutationKey = () => ['startDemo'] as const;
+
+export const getStartDemoMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startDemo>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof startDemo>>, TError,void, TContext> => {
+
+const mutationKey = getStartDemoMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startDemo>>, void> = () => {
+
+
+          return  startDemo(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StartDemoMutationResult = NonNullable<Awaited<ReturnType<typeof startDemo>>>
+
+    export type StartDemoMutationError = ErrorType<unknown>
+
+
+    /** Initialize the authenticated firm's isolated practice portfolio once. The demo API mirrors portfolio operations under /api/demo/api, excluding membership management. */
+export const useStartDemo = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startDemo>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof startDemo>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getStartDemoMutationOptions(options), queryClient);
+    }
 
 export const getHealthCheckUrl = () => {
 

@@ -1,3 +1,4 @@
+import {prepare,prepareNew,insertNew} from "../lib/create-deal";
 import {summaries,portfolio,indexCase} from "../lib/lists";
 import { inspectInputs, intakeInputs, omitNullFields } from "../lib/validation";
 import { randomUUID } from "node:crypto";
@@ -13,13 +14,12 @@ import {
   committeeCase,
   register,
   diligence,
-  DEFAULT_CHECKLIST,
   exception,
   nextVersion,
   isConflict,
 } from "../lib/committee";
-import { cleanSpec, SpecError } from "../lib/engine";
-import { calculate, download, retain, verifiedId, archive } from "../lib/workbooks";
+import { SpecError } from "../lib/engine";
+import { download, retain, verifiedId, archive } from "../lib/workbooks";
 import { blankSpec, missingInputs, templates, templateSpec } from "../lib/spec";
 
 type Obj = Record<string, any>;
@@ -50,16 +50,6 @@ async function find(req: Request, res: Response) {
   return deal;
 }
 
-/** Cleans a spec and, when the required inputs are present, underwrites it. */
-async function prepare(input: Obj, firm: string, id: string, base?: DealRow, force = false) {
-  const spec = omitNullFields(cleanSpec(input) as Obj) as Obj;
-  inspectInputs(spec, true);
-  spec.deal = { ...(spec.deal ?? {}), build_date: today() };
-  if (JSON.stringify(spec).length > 200_000) throw new SpecError(["spec: maximum length is 200000 JSON characters."]);
-  if (missingInputs(spec).length) return { spec, results: null, run: undefined };
-  return { spec, ...(await calculate(spec, firm, id, base, force)) };
-}
-
 router.get("/templates", (_req, res) => {
   res.json(templates());
 });
@@ -88,29 +78,8 @@ router.post("/deals", async (req, res) => {
   }
   if (name && base.deal !== undefined) inspectInputs({ deal: base.deal }, true);
   if (name) base.deal = { ...base.deal, deal_name: name };
-  const id = randomUUID(),
-    firm = principal(res).firm;
-  const { spec, results, run } = await prepare(base, firm, id);
-  const row = await db.transaction(async (tx) => {
-    const [created] = await tx
-      .insert(dealsTable)
-      .values({
-        id,
-        firm,
-        name: String((spec.deal as Obj).deal_name || "Untitled deal").slice(0, 160),
-        spec,
-        results,
-        checklist: DEFAULT_CHECKLIST.map(([category, title]) => ({
-          id: randomUUID(),
-          category,
-          title,
-          done: false,
-        })),
-      })
-      .returning();
-    await retain(tx, run);
-    return created;
-  });
+  const input = await prepareNew(base,principal(res).firm);
+  const row = await db.transaction(tx=>insertNew(tx,input));
   res.status(201).json(present(row));
 });
 

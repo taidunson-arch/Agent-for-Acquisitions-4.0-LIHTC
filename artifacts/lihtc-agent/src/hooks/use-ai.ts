@@ -1,3 +1,4 @@
+import {apiBase} from "@/lib/portfolio-mode";
 import { useRef, useState, useEffect } from "react";
 
 export function useAI<T>() {
@@ -26,7 +27,7 @@ export function useAI<T>() {
     setError("");
     setStatus("Waiting for AI · 45-second model limit");
     try {
-      const res = await fetch(`${import.meta.env.BASE_URL}api/${path}`, {
+      const res = await fetch(`${apiBase}/api/${path}`, {
         method: "POST",
         signal,
         headers: {

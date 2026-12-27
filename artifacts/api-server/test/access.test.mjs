@@ -842,3 +842,61 @@ test('demo picker creates independent, editable and verified cases with real ver
  }
  assert.deepEqual(verdicts,new Set(['Go','Conditional','No-Go']));
 });
+
+test("Demo Mode starts once, keeps edits and isolates both portfolios, roles and firms", async () => {
+  await setRole("analyst", "analyst");
+  const start = "/demo/start",
+    root = "/demo/api",
+    deals = root + "/deals";
+  await expect(401, null, "POST", start);
+  await expect(403, "stranger", "POST", start);
+  await expect(403, "analyst", "POST", start, {}, { "sec-fetch-site": "cross-site" });
+  const live = await get("/deals");
+  const livePortfolio = await get("/portfolio");
+  const reg = await get("/committee");
+  const team = await members();
+  await Promise.all(["analyst", "admin"].map((actor) => expect(200, actor, "POST", start)));
+  const samples = await get(deals);
+  assert.equal(samples.length, 4);
+  assert.equal(
+    samples.reduce((sum, d) => sum + d.units, 0),
+    196,
+  );
+  assert.equal((await get(root + "/portfolio")).dealsCounted, 4);
+  assert.deepEqual(await get(deals, "rival"), []);
+  assert.equal((await get(deals, "viewer")).length, 4);
+  await expect(403, "viewer", "POST", deals, { name: "not allowed" });
+  await expect(404, "admin", "POST", root + "/team", { email: "new@example.test", role: "admin" });
+  assert.deepEqual(await members(), team);
+  const candidate = samples.find((d) => d.headline.MODEL_VERDICT === "Go");
+  const path = deals + "/" + candidate.id;
+  const realPath = "/deals/" + candidate.id;
+  await expect(404, "analyst", "GET", realPath);
+  await expect(404, "admin", "DELETE", deals + "/" + live[0].id);
+  await expect(404, "analyst", "GET", deals + "/" + live[0].id + "/workbook");
+  await expect(404, "analyst", "GET", realPath + "/workbook");
+  await expect(200, "analyst", "GET", path + "/workbook");
+  await expect(404, "rival", "GET", path);
+  const deal = await get(path);
+  await expect(200, "analyst", "PATCH", path, { checklist: deal.checklist.map((x) => ({ ...x, done: true })) });
+  for (const [actor, action] of [
+    ["analyst", "submit"],
+    ["reviewer", "review"],
+    ["approver", "approve"],
+  ]) {
+    const c = await get(path + "/committee", actor);
+    await expect(200, actor, "POST", path + "/committee", {
+      revision: c.revision,
+      last: c.events[0]?.id ?? "",
+      action,
+      note: "Practice decision",
+    });
+  }
+  await expect(200, "analyst", "POST", start);
+  assert.equal((await get(path)).stage, "ic_approved");
+  assert.equal((await get(deals)).length, 4);
+  assert.equal((await get(root + "/committee")).length, 1);
+  assert.deepEqual(await get("/deals"), live);
+  assert.deepEqual(await get("/portfolio"), livePortfolio);
+  assert.deepEqual(await get("/committee"), reg);
+});

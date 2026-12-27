@@ -102,49 +102,55 @@ export async function record(p: Principal, action: string, details = "") {
     .values({ id: randomUUID(), firm: p.firm, actor: p.email, action, details: details.slice(0, 500) });
 }
 
-export const authorize: RequestHandler = async (req: Request, res, next) => {
-  res.set("Cache-Control", "private, no-store");
-  const { userId } = getAuth(req);
-  if (!userId) {
-    res.status(401).json({ error: "Sign in to continue." });
-    return;
-  }
-  let member;
-  try {
-    member = await resolve(userId);
-  } catch (e) {
-    if (!(e instanceof IdentityUnavailable)) throw e;
-    res
-      .set("Retry-After", "15")
-      .status(503)
-      .json({ error: "Sign-in verification temporarily unavailable. Retry in 15 seconds." });
-    return;
-  }
-  if (!member) {
-    res.status(403).json({ error: "Ask your firm administrator to authorize your verified email." });
-    return;
-  }
-  res.locals.principal = member;
-  const path = req.path.replace(/\/$/, "").toLowerCase();
-  const write = !["GET", "HEAD"].includes(req.method);
-  if (write && req.get("sec-fetch-site") === "cross-site") {
-    res.status(403).json({ error: "Use the portfolio workbench." });
-    return;
-  }
-  const allowed = permits(member.role, req.method, path, req.body);
-  if (!allowed || write) {
-    const fields = Object.keys(req.body ?? {})
-      .filter((k) => /^\w{1,30}$/.test(k))
-      .join(", ");
-    res.once("finish", () => {
-      record(member, `${req.method} ${path.slice(0, 120)}`, `${res.statusCode}${fields ? ` · ${fields}` : ""}`).catch(
-        () => req.log.error("Could not record activity"),
-      );
-    });
-  }
-  if (!allowed) {
-    res.status(403).json({ error: "Your role does not permit this." });
-    return;
-  }
-  next();
-};
+const demoPrefix = "__lihtc_demo__:";
+// Resolve real membership before applying the server-selected practice scope.
+export function authorization(mode: "live" | "demo" | "initialize"): RequestHandler {
+  return async (req, res, next) => {
+    res.set("Cache-Control", "private, no-store");
+    const { userId } = getAuth(req);
+    if (!userId) {
+      res.status(401).json({ error: "Sign in to continue." });
+      return;
+    }
+    let member;
+    try {
+      member = await resolve(userId);
+    } catch (e) {
+      if (!(e instanceof IdentityUnavailable)) throw e;
+      res
+        .set("Retry-After", "15")
+        .status(503)
+        .json({ error: "Sign-in verification temporarily unavailable. Retry in 15 seconds." });
+      return;
+    }
+    if (!member || member.firm.startsWith(demoPrefix)) {
+      res.status(403).json({ error: "Ask your firm administrator to authorize your verified email." });
+      return;
+    }
+    if (mode !== "live") member = { ...member, firm: demoPrefix + member.firm };
+    const actor = member;
+    res.locals.principal = actor;
+    const path = req.path.replace(/\/$/, "").toLowerCase();
+    const write = !["GET", "HEAD"].includes(req.method);
+    if (write && req.get("sec-fetch-site") === "cross-site") {
+      res.status(403).json({ error: "Use the portfolio workbench." });
+      return;
+    }
+    const allowed = mode === "initialize" || permits(actor.role, req.method, path, req.body);
+    if (!allowed || write) {
+      const fields = Object.keys(req.body ?? {})
+        .filter((k) => /^\w{1,30}$/.test(k))
+        .join(", ");
+      res.once("finish", () => {
+        record(actor, `${req.method} ${path.slice(0, 120)}`, `${res.statusCode}${fields ? ` · ${fields}` : ""}`).catch(
+          () => req.log.error("Could not record activity"),
+        );
+      });
+    }
+    if (!allowed) {
+      res.status(403).json({ error: "Your role does not permit this." });
+      return;
+    }
+    next();
+  };
+}

@@ -8,6 +8,14 @@
 import * as zod from 'zod';
 
 
+/**
+ * Initialize the authenticated firm's isolated practice portfolio once. The demo API mirrors portfolio operations under /api/demo/api, excluding membership management.
+ */
+export const StartDemoResponse = zod.object({
+  "ready": zod.boolean()
+})
+
+
 export const HealthCheckResponse = zod.object({
   "status": zod.string()
 })

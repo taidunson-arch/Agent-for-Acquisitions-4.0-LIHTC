@@ -1,3 +1,4 @@
+import {inDemo,modeHref} from "@/lib/portfolio-mode";
 import { Decision } from "@/components/deal/verdict";
 import { useListDeals } from "@workspace/api-client-react";
 import { Link } from "wouter";
@@ -20,7 +21,7 @@ export default function Dashboard() {
   const attention = live.filter((d) => !d.headline || !!d.exception || (head(d).MODEL_VERDICT ?? head(d).VERDICT) !== "Go");
   return (
     <>
-      <PageHead kicker="Command center" title="Affordable portfolio" />
+      <PageHead kicker="Command center" title={inDemo ? "Demo portfolio" : "Affordable portfolio"} />
       <div className="grid grid-cols-2 lg:grid-cols-4 border-t border-l border-ink/25 mb-6">
         <Stat label="Active deals" value={num(live.length)} sub={`${num(units)} units`} />
         <Stat label="Total development cost" value={usd(total("TDC_TOTAL"), true)} />
@@ -29,8 +30,11 @@ export default function Dashboard() {
       </div>
       {!deals.length ? (
         <div className="panel">
-          <Empty title="No deals yet" body="Load a sample deal or upload a deal package to run your first underwrite."
-            action={canEdit && <div className="flex gap-2"><Link href="/pipeline"><Btn>Open pipeline</Btn></Link><Link href="/intake"><Btn variant="line">Upload package</Btn></Link></div>} />
+          <Empty title="No deals yet" body={inDemo ? "Create another practice deal from the pipeline." : "Try all four fictional deals in Demo Mode or add your own deal to the pipeline."}
+            action={<div className="flex flex-wrap justify-center items-center gap-2">
+              {!inDemo && <a href={modeHref} className="bg-ink text-card px-4 py-2 text-sm">Open Demo Mode</a>}
+              {canEdit && <><Link href="/pipeline"><Btn variant="line">Open pipeline</Btn></Link><Link href="/intake"><Btn variant="line">Upload package</Btn></Link></>}
+            </div>} />
         </div>
       ) : (
         <div className="grid lg:grid-cols-[2fr_1fr] gap-6">

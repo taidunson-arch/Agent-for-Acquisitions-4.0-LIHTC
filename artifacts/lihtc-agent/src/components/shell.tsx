@@ -1,3 +1,5 @@
+import {ModeSwitch} from "./demo-mode";
+import {inDemo} from "@/lib/portfolio-mode";
 import { useClerk, useUser } from "@clerk/react";
 import { Columns3, FolderInput, Landmark, LayoutGrid, ListFilter, Menu, PieChart, ShieldCheck, Users } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -36,6 +38,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const { role, canEdit, isAdmin, isViewer } = useAccess();
   const nav = NAV.filter((n) => {
     if (isViewer) return n.href === "/" || n.href === "/pipeline";
+    if (inDemo && n.href === "/team") return false;
     if (n.href === "/intake") return canEdit;
     if (n.href === "/buy-boxes" || n.href === "/team") return isAdmin;
     return true;
@@ -63,6 +66,7 @@ export function Shell({ children }: { children: ReactNode }) {
           })}
         </nav>
         <div className="p-5 border-t border-sidebar-border">
+          {!inDemo && <div className="hidden md:block mb-4 text-gold [&_a]:border-gold/50 [&_a:hover]:bg-sidebar-accent"><ModeSwitch/></div>}
           <div className="eyebrow !text-sidebar-foreground/60 truncate">{user?.primaryEmailAddress?.emailAddress}</div>
           <div className="eyebrow !text-gold mb-2">{role}</div>
           <button className="underline text-sm underline-offset-4" onClick={() => signOut({ redirectUrl: import.meta.env.BASE_URL })}>Sign out</button>
@@ -70,9 +74,13 @@ export function Shell({ children }: { children: ReactNode }) {
       </aside>
       {open && <div className="fixed inset-0 z-30 bg-ink/50 md:hidden" onClick={() => setOpen(false)} />}
       <div className="flex-1 min-w-0">
+        {inDemo && <ModeSwitch/>}
+        <div className="flex justify-between items-center md:hidden pr-4">
         <button aria-label="Open menu" className="md:hidden m-3 p-2 border border-ink" onClick={() => setOpen(true)}>
           <Menu className="h-4 w-4" />
         </button>
+        {!inDemo && <ModeSwitch/>}
+        </div>
         <main className="p-4 md:p-8 max-w-[1240px]">{children}</main>
       </div>
     </div>

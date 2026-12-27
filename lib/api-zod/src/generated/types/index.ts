@@ -41,6 +41,7 @@ export * from './portfolioDimension';
 export * from './signature';
 export * from './signatureInput';
 export * from './signatureInputAction';
+export * from './startDemo200';
 export * from './team';
 export * from './template';
 export * from './verdictShare';

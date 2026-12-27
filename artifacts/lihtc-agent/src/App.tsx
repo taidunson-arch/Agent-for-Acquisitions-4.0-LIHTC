@@ -1,8 +1,11 @@
+import {setBaseUrl} from "@workspace/api-client-react";
+import {apiBase,appBase,demoBase,inDemo} from "@/lib/portfolio-mode";
+import {DemoReady} from "@/components/demo-mode";
 import { ClerkProvider, Show, SignIn, SignUp, useClerk } from "@clerk/react";
 import { publishableKeyFromHost } from "@clerk/react/internal";
 import { shadcn } from "@clerk/themes";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { Redirect, Route, Switch, Router as WouterRouter, useLocation } from "wouter";
 import { FrontDoor } from "@/access/FrontDoor";
 import { Gate } from "@/access/Gate";
@@ -23,7 +26,8 @@ import Pipeline from "@/pages/pipeline";
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, staleTime: 15_000 } },
 });
-const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
+const basePath = inDemo ? demoBase : appBase;
+setBaseUrl(apiBase || null);
 const clerkPubKey = publishableKeyFromHost(window.location.hostname, import.meta.env.VITE_CLERK_PUBLISHABLE_KEY);
 const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
 function stripBase(path: string) {
@@ -34,7 +38,7 @@ const appearance = {
   cssLayerName: "clerk",
   options: {
     logoPlacement: "inside" as const,
-    logoImageUrl: `${window.location.origin}${basePath}/logo.svg`,
+    logoImageUrl: `${window.location.origin}${appBase}/logo.svg`,
     logoLinkUrl: basePath || "/",
   },
   variables: {
@@ -86,6 +90,7 @@ function CacheReset() {
 
 function Workbench() {
   const [location] = useLocation();
+  const Ready = inDemo ? DemoReady : Fragment;
   return (
     <>
       <Show when="signed-out">{location === "/" ? <FrontDoor /> : <Redirect to="/" />}</Show>
@@ -93,6 +98,7 @@ function Workbench() {
         <Gate>
         <Shell>
           <ErrorBoundary resetKey={location}>
+            <Ready>
             <Switch>
               <Route path="/" component={Dashboard} />
               <Route path="/pipeline" component={Pipeline} />
@@ -102,9 +108,10 @@ function Workbench() {
               <Route path="/buy-boxes" component={BuyBoxes} />
               <Route path="/intake" component={Intake} />
               <Route path="/committee" component={Committee} />
-              <Route path="/team" component={Team} />
+              {!inDemo && <Route path="/team" component={Team} />}
               <Route component={NotFound} />
             </Switch>
+            </Ready>
           </ErrorBoundary>
         </Shell>
         </Gate>

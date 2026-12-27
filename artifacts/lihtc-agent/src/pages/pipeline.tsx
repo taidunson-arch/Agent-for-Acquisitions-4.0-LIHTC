@@ -1,3 +1,4 @@
+import {inDemo,modeHref} from "@/lib/portfolio-mode";
 import { Decision } from "@/components/deal/verdict";
 import { useQueryClient } from "@tanstack/react-query";
 import { type DealSummary, getGetPortfolioQueryKey, getGetCommitteeCaseQueryKey, getListDealsQueryKey, getListTemplatesQueryKey, getGetDealQueryKey, getListCommitteeQueryKey, useCreateDeal, useListDeals, useListTemplates, useUpdateDeal } from "@workspace/api-client-react";
@@ -35,7 +36,7 @@ export default function Pipeline() {
     );
   return (
     <>
-      <PageHead kicker="Investment desk" title="Deal pipeline" />
+      <PageHead kicker="Investment desk" title={inDemo ? "Demo pipeline" : "Deal pipeline"} />
       {canEdit && <Section title="New deal" className="mb-6">
         <div className="p-4 flex flex-wrap gap-2 items-center">
           <input className="field !w-64" aria-label="Deal name" placeholder="Deal name" maxLength={160} value={name} onChange={(e) => setName(e.target.value)} />
@@ -53,7 +54,7 @@ export default function Pipeline() {
           <Link href="/intake"><Btn variant="line">Upload deal package</Btn></Link>
         </div>
         {samples.isError ? <p role="alert" className="px-4 pb-4 text-sm">Could not load samples. <button className="underline" onClick={()=>samples.refetch()}>Retry</button></p> :
-          <p className="px-4 pb-4 text-sm text-muted-foreground" role="status">{demo ? "This creates an editable fictional deal. It counts toward portfolio totals until you mark it Passed or delete it." : "For a walkthrough, choose a fictional deal under Demo deals in the starting point menu."}</p>}
+          <p className="px-4 pb-4 text-sm text-muted-foreground" role="status">{inDemo ? "Changes stay in this practice portfolio. Use fictional data only." : demo ? <>This creates a copy in your live portfolio. It counts toward portfolio totals until you mark it Passed or delete it. <a className="underline" href={modeHref}>Use Demo Mode instead</a></> : <>Want to explore all four sample deals without changing live totals? <a href={modeHref} className="underline">Open Demo Mode</a></>}</p>}
       </Section>}
       {q.isLoading ? <Sk className="h-48" /> : q.isError ? <ErrorState onRetry={() => q.refetch()} /> : (
         <Section title="Pipeline" kicker={`${q.data?.length ?? 0} deals`}>

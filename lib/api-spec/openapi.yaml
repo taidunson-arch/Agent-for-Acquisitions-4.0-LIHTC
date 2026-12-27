@@ -8,6 +8,12 @@ servers:
   - url: /api
     description: Base API path
 paths:
+  /demo/start:
+    post:
+      operationId: startDemo
+      description: Initialize the authenticated firm's isolated practice portfolio once. The demo API mirrors portfolio operations under /api/demo/api, excluding membership management.
+      responses:
+        "200": { description: Ready, content: { application/json: { schema: { type: object, required: [ready], properties: { ready: { type: boolean } } } } } }
   /healthz:
     get:
       operationId: healthCheck

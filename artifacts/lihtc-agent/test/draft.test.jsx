@@ -291,3 +291,17 @@ test("starting a demo warns about portfolio totals and opens the new copy", asyn
     delete state.create;
   }
 });
+
+test("the empty live dashboard enters Demo Mode without creating a live deal", async () => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const { default: Dashboard } = await import("@/pages/dashboard");
+  const target = document.createElement("div");
+  const root = createRoot(target);
+  state.list = [];
+  try {
+    await act(async () => root.render(<Dashboard />));
+    expect(target.querySelector('a[href="/demo/pipeline"]').textContent).toBe("Open Demo Mode");
+  } finally {
+    await act(async () => root.unmount());
+  }
+});

@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 
 const pg = createRequire(new URL("../../lib/db/package.json", import.meta.url))("pg");
 const [email, role, firm = "primary"] = process.argv.slice(2);
+if (firm.startsWith("__lihtc_demo__:")) throw Error("Reserved portfolio name.");
 if (!email?.includes("@") || !["viewer", "analyst", "reviewer", "approver", "admin", "removed"].includes(role))
   throw Error("Usage: <email> <viewer|analyst|reviewer|approver|admin|removed> [firm]");
 

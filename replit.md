@@ -44,3 +44,7 @@ Markets, strategy, learning, execution/operations, IC slide deck and films.
 ## Audit checks and rollout
 
 See `AUDIT-RESOLUTION.md` for release steps, coverage and limitations. Keep the bootstrap hash in Secrets, never in tracked configuration. The API suite includes AI and identity stand-ins, list payload limits and idle connection recovery. Run `pnpm --filter @workspace/lihtc-agent run test:inputs` for workbench, list and intake component tests. Push and PR checks are defined in `.github/workflows/checks.yml`.
+
+## Demo Mode
+
+Open Demo Mode from the signed-in sidebar or empty dashboard. The first visit creates the four fictional, checked workbooks atomically in a separate practice portfolio per firm. Repeat visits keep edits and deletions. Exit returns to the live dashboard. Normal permissions apply; membership management is live only. Do not use real documents for demos. No AI request is required for setup; optional AI actions use the usual integration.

@@ -309,5 +309,9 @@ export interface SignatureInput {
   note: string;
 }
 
+export type StartDemo200 = {
+  ready: boolean;
+};
+
 export type GetSubmission200 = { [key: string]: unknown };
 

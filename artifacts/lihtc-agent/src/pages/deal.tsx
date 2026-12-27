@@ -1,3 +1,4 @@
+import {apiBase,inDemo} from "@/lib/portfolio-mode";
 import {useAI} from "@/hooks/use-ai";
 import { Decision, ExceptionNotice } from "@/components/deal/verdict";
 import { useQueryClient } from "@tanstack/react-query";
@@ -47,7 +48,7 @@ function Workbench({ deal }: { deal: Deal }) {
     const leave = (e: MouseEvent) => {
       if (e.ctrlKey || e.metaKey || e.shiftKey || !(e.target instanceof Element)) return;
       const link = e.target.closest("a[href]");
-      if (link && !link.hasAttribute("download") && !confirm("Discard unsaved input changes and leave this deal?")) {
+      if (link && !link.hasAttribute("download") && !link.hasAttribute("data-mode-switch") && !confirm("Discard unsaved input changes and leave this deal?")) {
         e.preventDefault();
         e.stopPropagation();
       }
@@ -93,7 +94,7 @@ function Workbench({ deal }: { deal: Deal }) {
   async function download(closing = false) {
     setExporting(true);
     try {
-      const res = await fetch(`${import.meta.env.BASE_URL}api/deals/${deal.id}/workbook${closing ? "?version=closing" : ""}`);
+      const res = await fetch(`${apiBase}/api/deals/${deal.id}/workbook${closing ? "?version=closing" : ""}`);
       if (!res.ok) throw { data: await res.json().catch(() => ({})) };
       if(res.headers.get("X-Workbook-Origin")==="reconstruction")toast({title:"Reconstructed workbook", description:"The original workbook was not archived. This is a newly checked reconstruction, not the signed original."});
       const url = URL.createObjectURL(await res.blob());
@@ -210,7 +211,7 @@ function Memo({ deal, r }: { deal: Deal; r: Any }) {
   const notes: string[] = (deal.spec as Any).notes ?? [];
   return (
     <div className="ic-print">
-      <h4>ACQ/4.0 LIHTC · INVESTMENT COMMITTEE MEMO</h4>
+      <h4>{inDemo && "DEMO · "}ACQ/4.0 LIHTC · INVESTMENT COMMITTEE MEMO</h4>
       <h1>{deal.name}</h1>
       <p>{TYPE_LABEL[info.deal_type]} · {info.total_units} units · {info.sponsor} · {info.address}</p>
       <p><b>Model verdict: {r.headline.MODEL_VERDICT ?? (deal.exception ? "Unknown" : r.headline.VERDICT)}</b> ({r.headline.FAIL_COUNT} fail, {r.headline.WARN_COUNT} warn). Underwritten {info.build_date}.</p>

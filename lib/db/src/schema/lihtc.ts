@@ -114,3 +114,10 @@ export const workbooksTable = pgTable(
   },
   (t) => [index("lihtc_runs_by_deal").on(t.firm, t.dealId, t.inputs)],
 );
+
+// One transaction creates the marker and all four cases. Deleting a practice deal
+// does not cause the next visit to unexpectedly restore it.
+export const demoPortfoliosTable = pgTable("lihtc_demo_portfolios", {
+  firm: text("firm").primaryKey(),
+  createdAt: timestamp("created_at", {withTimezone:true}).notNull().defaultNow(),
+});
