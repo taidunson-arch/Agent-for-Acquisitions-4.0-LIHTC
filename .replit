@@ -22,3 +22,8 @@ timeoutMs = 20000
 [nix]
 channel = "stable-25_05"
 packages = ["libreoffice"]
+
+[userenv]
+
+[userenv.shared]
+ACQ_FIRST_ADMIN_EMAIL_SHA256 = "7dc70ce92e410d85e4c25c73fc05f3e8429738bd0901c0c15d8d0f1e91ffa1eb"
