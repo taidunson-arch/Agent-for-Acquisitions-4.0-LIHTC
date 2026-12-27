@@ -2,16 +2,19 @@
 export default class TestModel {
   chat = {
     completions: {
-      create: async () => {
+      create: async (options, { signal }) => {
+        if (globalThis.testAI) return globalThis.testAI(options, signal);
         if (!globalThis.testExtraction) throw Error("Unexpected AI request");
-        return {
-          choices: [
-            {
-              message: { content: JSON.stringify(globalThis.testExtraction) },
-              finish_reason: "stop",
-            },
-          ],
-        };
+        return [
+          {
+            choices: [
+              {
+                delta: { content: JSON.stringify(globalThis.testExtraction) },
+                finish_reason: "stop",
+              },
+            ],
+          },
+        ];
       },
     },
   };

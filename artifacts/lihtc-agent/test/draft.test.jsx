@@ -24,6 +24,7 @@ vi.mock("@workspace/api-client-react", () => ({
     },
   }),
   useListBuyBoxes: () => ({}),
+  useCreateDeal: () => ({}),
   useDeleteDeal: () => ({}),
   useReviewDeal: () => ({}),
   useUpdateDeal: () => ({ mutate: state.mutate }),
@@ -135,5 +136,55 @@ test("model and exception are distinct; acceptance resets on a different revisio
   } finally {
     await act(async () => root.unmount());
     target.remove();
+  }
+});
+
+test("Intake shows actual omissions, live progress and no partial draft on a stream error", async () => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const { default: Intake } = await import("@/pages/intake");
+  const node = document.createElement("div");
+  const root = createRoot(node);
+  let respond;
+  const stream = new ReadableStream({
+    start(controller) {
+      respond = (line) => controller.enqueue(new TextEncoder().encode(JSON.stringify(line) + "\n"));
+    },
+  });
+  const request = vi.fn(async () => new Response(stream, { headers: { "content-type": "application/x-ndjson" } }));
+  vi.stubGlobal("fetch", request);
+  try {
+    await act(async () => root.render(<Intake />));
+    const input = node.querySelector("input");
+    const files = Array.from({ length: 8 }, (_, i) => ({
+      name: i + ".txt",
+      size: 1,
+      text: async () => "A".repeat(i ? 1500 : 150000),
+    }));
+    Object.defineProperty(input, "files", { value: files });
+    await act(async () => input.dispatchEvent(new Event("change", { bubbles: true })));
+    expect(node.textContent).toContain("final 500 omitted");
+    await act(async () =>
+      [...node.querySelectorAll("button")].find((b) => b.textContent === "Extract deal inputs").click(),
+    );
+    expect(JSON.parse(request.mock.calls[0][1].body).documents[0].text.length).toBe(149500);
+    expect(node.textContent).toContain("Waiting for AI");
+    await act(async () => respond({ count: 21 }));
+    expect(node.textContent).toContain("21 characters");
+    await act(async () => respond({ error: "Malformed AI reply." }));
+    expect(node.textContent).toContain("Malformed AI reply.");
+    expect(node.textContent).not.toContain("Create deal");
+    request.mockImplementationOnce(
+      (_, { signal }) =>
+        new Promise((resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason))),
+    );
+    await act(async () =>
+      [...node.querySelectorAll("button")].find((b) => b.textContent === "Extract deal inputs").click(),
+    );
+    await act(async () => [...node.querySelectorAll("button")].find((b) => b.textContent === "Cancel").click());
+    expect(node.textContent).toContain("Request cancelled.");
+    expect(node.textContent).not.toContain("Create deal");
+  } finally {
+    vi.unstubAllGlobals();
+    await act(async () => root.unmount());
   }
 });

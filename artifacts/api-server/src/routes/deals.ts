@@ -5,7 +5,8 @@ import { buyBoxesTable, db, dealsTable, signaturesTable, type DealRow } from "@w
 import { and, desc, eq, ne } from "drizzle-orm";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { principal } from "../lib/access";
-import { extractSpec, reviewDeal } from "../lib/ai";
+import { obsolete, respond, sharedReview } from "../lib/ai-requests";
+import { extractSpec } from "../lib/ai";
 import {
   approvalIsCurrent,
   committeeCase,
@@ -50,7 +51,12 @@ const summary = (d: DealRow) => {
     exception: d.spec.verdict_override ? { ...exception(d), reason: "Restricted to the deal team" } : undefined,
     missing: undefined,
     inputWarnings: undefined,
-    spec: { deal: { deal_type: spec.deal?.deal_type, total_units: spec.deal?.total_units } },
+    spec: {
+      deal: {
+        deal_type: spec.deal?.deal_type,
+        total_units: spec.deal?.total_units,
+      },
+    },
     results: d.results && { headline: (d.results as Obj).headline },
     checklist: [],
     review: null,
@@ -126,7 +132,11 @@ router.post("/deals", async (req, res) => {
     return;
   }
   const { name, templateId, spec: supplied } = body.data;
-  const base = templateId ? templateSpec(templateId) : supplied ? (supplied as Obj) : blankSpec(name || "Untitled deal");
+  const base = templateId
+    ? templateSpec(templateId)
+    : supplied
+      ? (supplied as Obj)
+      : blankSpec(name || "Untitled deal");
   if (!base) {
     res.status(400).json({ error: "Unknown sample deal." });
     return;
@@ -145,7 +155,12 @@ router.post("/deals", async (req, res) => {
         name: String((spec.deal as Obj).deal_name || "Untitled deal").slice(0, 160),
         spec,
         results,
-        checklist: DEFAULT_CHECKLIST.map(([category, title]) => ({ id: randomUUID(), category, title, done: false })),
+        checklist: DEFAULT_CHECKLIST.map(([category, title]) => ({
+          id: randomUUID(),
+          category,
+          title,
+          done: false,
+        })),
       })
       .returning();
     await retain(tx, run);
@@ -156,7 +171,13 @@ router.post("/deals", async (req, res) => {
 
 router.get("/deals/:id", async (req, res) => {
   const deal = await find(req, res);
-  if (deal) res.json(present({ ...deal, stage: (await committeeCase(db, deal, principal(res))).stage }));
+  if (deal)
+    res.json(
+      present({
+        ...deal,
+        stage: (await committeeCase(db, deal, principal(res))).stage,
+      }),
+    );
 });
 
 const stale = "The deal changed. Refresh and compare the latest version before saving.";
@@ -209,14 +230,20 @@ async function save(
           await verifiedId(tx, candidate);
           const approvedRunId = last?.workbookId;
           if (!approvedRunId)
-            throw new SpecError(["No archived approval workbook. Resubmit and obtain fresh signatures before closing."]);
+            throw new SpecError([
+              "No archived approval workbook. Resubmit and obtain fresh signatures before closing.",
+            ]);
           await archive(tx, current, approvedRunId);
           changes.results = { ...candidate.results, approvedRunId };
         }
         if (changes.spec && before.revision !== after.revision) changes.review = null;
         const [row] = await tx
           .update(dealsTable)
-          .set({ ...changes, stage: canClose ? "closed" : after.stage, updatedAt: nextVersion(current) })
+          .set({
+            ...changes,
+            stage: canClose ? "closed" : after.stage,
+            updatedAt: nextVersion(current),
+          })
           .where(own(req, res))
           .returning();
         return close && !canClose ? "Updated underwriting changed the case. Refresh and resubmit for approval." : row;
@@ -227,6 +254,7 @@ async function save(
       if (isConflict(error)) return stale;
       throw error;
     });
+  if (typeof outcome !== "string" || outcome.startsWith("Updated underwriting")) obsolete(base);
   if (typeof outcome === "string") res.status(409).json({ error: outcome });
   else res.json(present(outcome));
 }
@@ -240,7 +268,9 @@ router.patch("/deals/:id", async (req, res) => {
   const { expectedUpdatedAt, stage, buyBoxId, checklist, spec } = body.data;
   if (expectedUpdatedAt !== deal.updatedAt.toISOString()) return void res.status(409).json({ error: stale });
   if (stage === "ic_approved" || (stage && Object.keys(req.body).length !== 2))
-    return void res.status(409).json({ error: "Only committee approval sets IC Approved. Change stages separately." });
+    return void res.status(409).json({
+      error: "Only committee approval sets IC Approved. Change stages separately.",
+    });
   if (stage === "closed") {
     const refresh = (deal.spec.deal as Obj)?.build_date !== today();
     if (refresh && !approvalIsCurrent(await committeeCase(db, deal, principal(res))))
@@ -257,7 +287,9 @@ router.patch("/deals/:id", async (req, res) => {
         (x, i) => x.id !== checklist[i].id || x.category !== checklist[i].category || x.title !== checklist[i].title,
       )
     )
-      return void res.status(422).json({ error: "Only diligence completion can change. Keep every required item." });
+      return void res.status(422).json({
+        error: "Only diligence completion can change. Keep every required item.",
+      });
     changes.checklist = checklist;
   }
   if (buyBoxId !== undefined) {
@@ -272,7 +304,9 @@ router.patch("/deals/:id", async (req, res) => {
   }
   if (spec) {
     const next = await prepare(spec as Obj, deal.firm, deal.id, deal);
-    Object.assign(changes, next, { name: String(next.spec.deal.deal_name || deal.name).slice(0, 160) });
+    Object.assign(changes, next, {
+      name: String(next.spec.deal.deal_name || deal.name).slice(0, 160),
+    });
   }
   await save(req, res, deal, changes);
 });
@@ -286,7 +320,10 @@ router.delete("/deals/:id", async (req, res) => {
     return 204;
   });
   if (status === 204) res.status(status).end();
-  else res.status(status).json({ error: status === 404 ? "Deal not found." : "Signed or closed deals cannot be deleted." });
+  else
+    res.status(status).json({
+      error: status === 404 ? "Deal not found." : "Signed or closed deals cannot be deleted.",
+    });
 });
 
 router.post("/deals/:id/underwrite", async (req, res) => {
@@ -312,7 +349,9 @@ router.get("/deals/:id/workbook", async (req, res) => {
     return;
   }
   if ((deal.results.qc as Obj)?.status === "FAIL")
-    return void res.status(409).json({ error: "The workbook failed quality control and cannot be delivered." });
+    return void res.status(409).json({
+      error: "The workbook failed quality control and cannot be delivered.",
+    });
   if (!deal.results.runId) inspectInputs(deal.spec, true, deal.stage === "closed");
   const closing = deal.stage === "closed" && req.query.version === "closing";
   const { bytes, day, legacy } = await download(deal, closing);
@@ -329,8 +368,15 @@ router.post("/deals/:id/analyst", async (req, res) => {
     return;
   }
   if (deal.stage === "closed") return void res.status(409).json(CLOSED);
-  const review = await reviewDeal(deal.spec, deal.results);
-  await save(req, res, deal, { review });
+  if (req.get("If-Unmodified-Version") && req.get("If-Unmodified-Version") !== deal.updatedAt.toISOString())
+    return void res.status(409).json({ error: stale });
+  await respond(req, res, async (signal, progress) => {
+    const row = await sharedReview(deal, signal, progress);
+    return present({
+      ...row,
+      stage: (await committeeCase(db, row, principal(res))).stage,
+    });
+  });
 });
 
 router.post("/intake", async (req, res) => {
@@ -339,19 +385,27 @@ router.post("/intake", async (req, res) => {
     res.status(400).json({ error: "Attach up to eight documents with readable text." });
     return;
   }
-  const extracted = await extractSpec(body.data.documents);
-  const spec = blankSpec("New deal") as Obj;
-  const { inputs, warnings } = intakeInputs(extracted.spec);
-  for (const [key, value] of Object.entries(inputs)) {
-    if (value && typeof value === "object" && !Array.isArray(value)) {
-      spec[key] = { ...spec[key], ...value };
-      if (key === "debt") spec.debt.perm = { ...blankSpec("").debt.perm, ...(value as Obj).perm };
-    } else spec[key] = value;
-  }
-  res.json({
-    spec,
-    missing: missingInputs(spec),
-    warnings: [...extracted.warnings, ...warnings, ...inspectInputs(spec, true)],
+  if (body.data.documents.some((d) => !d.text.trim()))
+    return void res.status(400).json({ error: "Remove empty documents and retry." });
+  await respond(req, res, async (signal, progress) => {
+    const extracted = await extractSpec(body.data.documents, signal, progress);
+    const spec = blankSpec("New deal") as Obj;
+    const { inputs, warnings } = intakeInputs(extracted.spec);
+    for (const [key, value] of Object.entries(inputs)) {
+      if (value && typeof value === "object" && !Array.isArray(value)) {
+        spec[key] = { ...spec[key], ...value };
+        if (key === "debt")
+          spec.debt.perm = {
+            ...blankSpec("").debt.perm,
+            ...(value as Obj).perm,
+          };
+      } else spec[key] = value;
+    }
+    return {
+      spec,
+      missing: missingInputs(spec),
+      warnings: [...extracted.warnings, ...warnings, ...inspectInputs(spec, true)],
+    };
   });
 });
 

@@ -213,6 +213,7 @@ function valid(v: unknown, kind: string) {
 export function intakeInputs(raw: Record<string, unknown>) {
   const { verdict_override, verdict_override_reason, ...rest } = raw;
   const warnings: string[] = [];
+  if(verdict_override!==undefined||verdict_override_reason!==undefined) warnings.push("Verdict override fields ignored. Only an analyst may enter an exception.");
   function recover(value: unknown, rule: Shape, path: string): unknown {
     if (typeof rule === "string") {
       if (valid(value, rule)) return value;

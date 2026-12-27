@@ -1,5 +1,6 @@
+import {useAI} from "@/hooks/use-ai";
 import { useQueryClient } from "@tanstack/react-query";
-import { getListDealsQueryKey, useCreateDeal, useExtractIntake, type IntakeDraft } from "@workspace/api-client-react";
+import { getListDealsQueryKey, useCreateDeal, type IntakeDraft } from "@workspace/api-client-react";
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { PageHead } from "@/components/shell";
@@ -11,7 +12,7 @@ import { errorText, num, usd } from "@/lib/fmt";
 type Doc = { fileName: string; text: string };
 
 export default function Intake() {
-  const extract = useExtractIntake();
+  const extract = useAI<IntakeDraft>();
   const create = useCreateDeal();
   const client = useQueryClient();
   const { toast } = useToast();
@@ -27,17 +28,24 @@ export default function Intake() {
     const next = [...docs];
     for (const file of Array.from(files ?? [])) {
       try {
-        for (const s of await readSource(file)) next.push({ fileName: s.fileName, text: s.text.slice(0, 400000) });
+        for (const s of await readSource(file)) next.push({ fileName: s.fileName, text: s.text });
       } catch (e) {
         fail(file.name, (e as Error).message);
       }
     }
-    if (next.length > 8) fail("Too many documents", "Only the first eight are kept.");
-    setDocs(next.slice(0, 8));
+    setDocs(next);
     setDraft(null);
     setReading(false);
   }
 
+  // Keep original text locally so removing a sheet restores the remaining documents’ allowance.
+  let left=160000;
+  const documents=[...docs];
+  docs.map((d,i)=>({d,i})).sort((a,b)=>a.d.text.length-b.d.text.length).forEach(({d,i},j)=>{
+    let n=Math.min(d.text.length,Math.floor(left/(docs.length-j)));
+    if(n<d.text.length && /[\uD800-\uDBFF]/.test(d.text[n-1]))n--;
+    documents[i]={...d,text:d.text.slice(0,n)};left-=n;
+  });
   const spec = (draft?.spec ?? {}) as Record<string, any>;
   const mix: any[] = spec.unit_mix ?? [];
   const budget: any[] = spec.budget ?? [];
@@ -46,21 +54,21 @@ export default function Intake() {
       <PageHead kicker="Intake" title="Deal package" />
       <Section title="Documents" kicker="Rent roll, budget, term sheets, award letters" className="mb-6">
         <div className="p-4 space-y-3">
-          <input type="file" multiple accept=".pdf,.xlsx,.csv,.tsv,.txt" aria-label="Deal documents" disabled={reading} onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
+          <input type="file" multiple accept=".pdf,.xlsx,.csv,.tsv,.txt" aria-label="Deal documents" disabled={reading || extract.isPending || create.isPending} onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
           <p className="text-xs text-muted-foreground">PDF, Excel, CSV or text. Document text is sent to an AI model to extract figures; your original files are not stored.</p>
           {docs.map((d, i) => (
             <div key={i} className="flex justify-between border border-border px-3 py-2 text-sm">
-              <span className="truncate">{d.fileName}</span>
-              <button className="underline" onClick={() => { setDocs(docs.filter((_, j) => j !== i)); setDraft(null); }}>Remove</button>
+              <span className="break-all">{d.fileName}{docs.length<=8 && documents[i].text.length<d.text.length && <small className="block">First {documents[i].text.length.toLocaleString()} characters included; final {(d.text.length-documents[i].text.length).toLocaleString()} omitted.</small>}</span>
+              <button disabled={reading || extract.isPending || create.isPending} className="underline" onClick={() => { setDocs(docs.filter((_, j) => j !== i)); setDraft(null); }}>Remove</button>
             </div>
           ))}
-          <Btn disabled={!docs.length || extract.isPending || reading}
-            onClick={() => extract.mutate({ data: { documents: docs } }, {
-              onSuccess: (r) => { setDraft(r); setName((r.spec as any).deal?.deal_name ?? ""); },
-              onError: (e) => fail("Extraction failed", errorText(e)),
-            })}>
-            {reading ? "Reading files…" : extract.isPending ? "Extracting… (up to a minute)" : "Extract deal inputs"}
+          {docs.length>8 && <p role="alert">Remove {docs.length-8} documents or sheets to meet the eight-document limit.</p>}
+          <Btn disabled={!docs.length || docs.length>8 || extract.isPending || reading || create.isPending}
+            onClick={() => {setDraft(null);extract.run("intake",r=>{setDraft(r);setName((r.spec as any).deal?.deal_name ?? "")},{documents});}}>
+            {reading ? "Reading files…" : extract.isPending ? "Extracting…" : "Extract deal inputs"}
           </Btn>
+          {extract.status && <div role="status">{extract.status} <button className="underline" onClick={extract.cancel}>Cancel</button></div>}
+          {extract.error && <p role="alert" className="text-signal">{extract.error}</p>}
         </div>
       </Section>
       {draft && (

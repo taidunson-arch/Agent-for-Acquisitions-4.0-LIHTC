@@ -1,30 +1,8 @@
-export type Kind = "om" | "rent_roll" | "t12";
-export const names = {
-  om: "Offering memorandum",
-  rent_roll: "Rent roll",
-  t12: "Trailing 12 months",
-};
-export type Source = { fileName: string; text: string; kind: Kind | "skip" };
+export type Source = { fileName:string; text:string };
 function sheet(rows: string[][]) {
   return rows
     .map((r) => r.map((v) => v.replace(/[\r\n\t]+/g, " ")).join("\t"))
     .join("\n");
-}
-export function identify(name: string, text: string): Source {
-  const probe = name.split(" · ")[0].toLowerCase().replace(/[_-]/g, " "),
-    sample = text.slice(0, 1600).toLowerCase();
-  const kind = /rent\s*roll|\brr\b|leases/.test(probe)
-    ? "rent_roll"
-    : /t\s*12|trailing|p\s*&\s*l|expense|operating statement/.test(probe)
-      ? "t12"
-      : /\bom\b|offering|memorandum/.test(probe)
-        ? "om"
-        : /unit[^\n]*\t[^\n]*rent/i.test(sample)
-          ? "rent_roll"
-          : /category|annual cost|operating expenses/.test(sample)
-            ? "t12"
-            : "om";
-  return { fileName: name.slice(0, 255), text, kind };
 }
 export async function readSource(f: File): Promise<Source[]> {
   if (f.size > 30 * 1024 * 1024) throw Error("Maximum file size is 30 MB.");
@@ -46,7 +24,7 @@ export async function readSource(f: File): Promise<Source[]> {
         rows.push(line);
       });
       const text = sheet(rows);
-      if (text.trim()) sheets.push(identify(`${ws.name} · ${f.name}`, text));
+      if (text.trim()) sheets.push({fileName:`${ws.name} · ${f.name}`.slice(0,255),text});
     }
     if (!sheets.length) throw Error("No visible worksheet with data.");
     return sheets;
@@ -88,5 +66,5 @@ export async function readSource(f: File): Promise<Source[]> {
   else throw Error("Use PDF, XLSX, CSV, TSV or TXT.");
   if (text.trim().length < 5)
     throw Error("No readable text. Run OCR on scans first.");
-  return [identify(f.name, text)];
+  return [{fileName:f.name.slice(0,255),text}];
 }

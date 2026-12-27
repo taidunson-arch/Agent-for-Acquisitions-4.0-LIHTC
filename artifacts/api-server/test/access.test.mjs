@@ -581,3 +581,113 @@ assert wb['18_Assumptions_Vintage']['C14'].value=='Revised & checked'`,
   await db.query("update lihtc_workbooks set payload='AAAA' where id=$1", [fresh.results.runId]);
   await expect(409, "analyst", "GET", path + "/workbook");
 });
+
+test("AI requests honor budgets, deadlines, review sharing and stale writes", async (t) => {
+  await setRole("analyst", "analyst");
+  const d = await expect(201, "analyst", "POST", "/deals", { templateId: "millrace-9pct-nc" });
+  const path = `/deals/${d.id}`,
+    review = path + "/analyst";
+  const input = {
+    documents: [
+      { fileName: "om", text: "x".repeat(150000) },
+      ...Array.from({ length: 7 }, (_, i) => ({ fileName: String(i), text: "y".repeat(1500) })),
+    ],
+  };
+  const chunk = (content, finish_reason = "stop") => ({ choices: [{ delta: { content }, finish_reason }] });
+  const timeout = AbortSignal.timeout;
+  t.after(() => {
+    delete globalThis.testAI;
+    AbortSignal.timeout = timeout;
+  });
+  AbortSignal.timeout = (ms) => timeout(ms === 45000 ? 500 : ms);
+  let calls = 0;
+  globalThis.testAI = async (o) => {
+    calls++;
+    assert.equal(o.stream, true);
+    assert.equal(o.model, "gpt-6.1-sol");
+    const body = o.messages[1].content;
+    assert.ok(body.includes("x".repeat(149500) + "\n"));
+    assert.equal(body.split("y".repeat(1500)).length, 8);
+    return [chunk('{"spec":{"credit":{"price_per_credit":1}}}')];
+  };
+  const fs = (await import("node:fs")).default;
+  const { syncBuiltinESMExports } = await import("node:module");
+  const read = fs.readFileSync;
+  const stub = t.mock.method(fs, "readFileSync", (file, ...args) =>
+    String(file).endsWith("SKILL.md") ? "## Renamed" : read(file, ...args),
+  );
+
+  syncBuiltinESMExports();
+  try {
+    assert.match((await expect(503, "analyst", "POST", review)).error, /headings/);
+    assert.equal(calls, 0);
+  } finally {
+    stub.mock.restore();
+    syncBuiltinESMExports();
+  }
+  const draft = await expect(200, "analyst", "POST", "/intake", input);
+  assert.match(draft.warnings[0], /149,500.*150,000.*500/);
+  assert.match(draft.warnings.join(" "), /credit.price_per_credit/);
+  for (const [status, pattern, reply] of [
+    [422, /token limit/, [chunk("part", "length")]],
+    [502, /Empty/, [chunk(" ")]],
+    [502, /Malformed/, [chunk("broken", null)]],
+    [502, /Malformed/, [chunk(123)]],
+    [429, /rate limit/, 429],
+    [502, /provider/, 500],
+    [503, /model unavailable/, 404],
+    [504, /timed out/, null],
+  ]) {
+    const before = calls;
+    globalThis.testAI = async () => {
+      calls++;
+      if (reply === null) return new Promise(() => {});
+      if (typeof reply === "number") throw { status: reply };
+      return reply;
+    };
+    for (const endpoint of ["/intake", review])
+      assert.match(
+        (await expect(status, "analyst", "POST", endpoint, endpoint === review ? undefined : input)).error,
+        pattern,
+      );
+    assert.equal(calls, before + 2);
+  }
+  globalThis.testAI = async () => [chunk("{bad")];
+  assert.match((await expect(502, "analyst", "POST", "/intake", input)).error, /Malformed/);
+  assert.equal((await get(path)).review, null);
+  calls = 0;
+  globalThis.testAI = async function* () {
+    calls++;
+    yield chunk("hello", null);
+    await new Promise((r) => setTimeout(r, 120));
+    yield chunk(" world");
+  };
+  const [a, b] = await Promise.all([
+    expect(200, "analyst", "POST", review),
+    fetch(base + review, {
+      method: "POST",
+      headers: { "x-test-user": who.first, accept: "application/x-ndjson" },
+    }).then((r) => r.text()),
+  ]);
+  assert.equal(calls, 1);
+  assert.equal(a.review, "hello world");
+  assert.equal(JSON.parse(b.split("\n")[0]).count, 5);
+  assert.equal(JSON.parse(b.trim().split("\n").at(-1)).result.updatedAt, a.updatedAt);
+  let started;
+  const ready = new Promise((r) => (started = r));
+  let pending;
+  globalThis.testAI = async (_, signal) => {
+    calls++;
+    pending = signal;
+    started();
+    return new Promise(() => {});
+  };
+  const stale = expect(409, "analyst", "POST", review);
+  await Promise.race([ready, new Promise((_, reject) => setTimeout(reject, 1500))]);
+  await expect(200, "analyst", "PATCH", path, { checklist: a.checklist });
+  await stale;
+  assert.ok(pending.aborted);
+  await db.query("update lihtc_deals set stage='closed' where id=$1", [d.id]);
+  await expect(409, "analyst", "POST", review);
+  assert.equal(calls, 2);
+});

@@ -1,7 +1,8 @@
+import {useAI} from "@/hooks/use-ai";
 import { Decision, ExceptionNotice } from "@/components/deal/verdict";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  getGetDealQueryKey, getListDealsQueryKey, getListCommitteeQueryKey, useDeleteDeal, useGetDeal, useListBuyBoxes, useReviewDeal, useUnderwriteDeal, useUpdateDeal,
+  getGetDealQueryKey, getListDealsQueryKey, getListCommitteeQueryKey, useDeleteDeal, useGetDeal, useListBuyBoxes, useUnderwriteDeal, useUpdateDeal,
   type Deal, type DealUpdate,
 } from "@workspace/api-client-react";
 import { useEffect, useState } from "react";
@@ -74,7 +75,7 @@ function Workbench({ deal }: { deal: Deal }) {
   const update = useUpdateDeal();
   const remove = useDeleteDeal();
   const run = useUnderwriteDeal();
-  const review = useReviewDeal();
+  const review = useAI<Deal>();
   const r = deal.results as Any | null;
 
   const info = (deal.spec as Any).deal ?? {};
@@ -185,7 +186,9 @@ function Workbench({ deal }: { deal: Deal }) {
       ) : tab === "Summary" ? <Summary r={r} /> : tab === "Compliance" ? <Compliance r={r} /> : tab === "Sources" ? <Sources r={r} />
         : tab === "Pro forma" ? <ProForma r={r} /> : tab === "Scenarios" ? <Risk r={r} /> : (
           <Section title="Analyst review" kicker="AI commentary on the model's numbers"
-            action={canEdit && <Btn disabled={dirty || review.isPending} onClick={() => review.mutate({ id: deal.id }, { onSuccess: store, onError: fail("Review failed") })}>{review.isPending ? "Reviewing…" : deal.review ? "Run again" : "Request review"}</Btn>}>
+            action={canEdit && <Btn disabled={dirty || update.isPending || run.isPending || review.isPending} onClick={() => review.run(`deals/${deal.id}/analyst`,store,undefined,deal.updatedAt)}>{review.isPending ? "Reviewing…" : deal.review ? "Run again" : "Request review"}</Btn>}>
+            {review.status && <div className="p-4" role="status">{review.status} <button className="underline" onClick={review.cancel}>Cancel</button></div>}
+            {review.error && <p className="p-4 text-signal" role="alert">{review.error}</p>}
             <div className="p-4 whitespace-pre-wrap font-editorial text-[16px] leading-relaxed">{deal.review ?? "No review yet. The analyst explains the verdict and open items; it cannot change any number."}</div>
           </Section>
         )}
