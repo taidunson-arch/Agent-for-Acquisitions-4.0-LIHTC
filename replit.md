@@ -8,6 +8,7 @@ LIHTC mirror of the market-rate Agent for Acquisitions 4.0 (GitHub: taidunson-ar
 - `pnpm run typecheck`
 - `pnpm --filter @workspace/api-spec run codegen` after editing `lib/api-spec/openapi.yaml`
 - `pnpm --filter @workspace/db run push` (development only)
+- `pnpm --filter @workspace/api-server run test:access` — role, sign-off, locking and first-admin checks on a throwaway database (about 90s; required after changing access, committee or deal routes)
 - Model regression: `python3 artifacts/api-server/lihtc/scripts/run_regression.py` (required after changing build or verify scripts)
 
 ## Where things live
