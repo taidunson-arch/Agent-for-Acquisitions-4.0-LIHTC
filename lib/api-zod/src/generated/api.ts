@@ -257,6 +257,107 @@ export const ExtractIntakeResponse = zod.object({
 })
 
 
+export const GetAccessResponse = zod.object({
+  "email": zod.string(),
+  "firm": zod.string(),
+  "role": zod.enum(['viewer', 'analyst', 'reviewer', 'approver', 'admin'])
+})
+
+
+export const GetTeamResponse = zod.object({
+  "members": zod.array(zod.object({
+  "id": zod.string(),
+  "email": zod.string(),
+  "role": zod.string(),
+  "active": zod.boolean()
+})),
+  "activity": zod.array(zod.object({
+  "id": zod.string(),
+  "actor": zod.string(),
+  "action": zod.string(),
+  "details": zod.string(),
+  "at": zod.string()
+}))
+})
+
+
+export const setMemberBodyEmailMax = 254;
+
+
+
+export const SetMemberBody = zod.object({
+  "email": zod.email().max(setMemberBodyEmailMax),
+  "role": zod.enum(['viewer', 'analyst', 'reviewer', 'approver', 'admin', 'removed'])
+})
+
+export const SetMemberResponse = zod.void()
+
+
+export const ListCommitteeResponseItem = zod.object({
+  "dealId": zod.string(),
+  "name": zod.string(),
+  "stage": zod.string(),
+  "status": zod.string()
+})
+export const ListCommitteeResponse = zod.array(ListCommitteeResponseItem)
+
+
+export const GetCommitteeCaseParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const GetCommitteeCaseResponse = zod.object({
+  "revision": zod.string(),
+  "status": zod.string(),
+  "blocks": zod.array(zod.string()),
+  "allowed": zod.array(zod.enum(['submit', 'review', 'approve', 'return'])),
+  "events": zod.array(zod.object({
+  "id": zod.string(),
+  "action": zod.string(),
+  "actor": zod.string(),
+  "role": zod.string(),
+  "note": zod.string(),
+  "revision": zod.string(),
+  "at": zod.string(),
+  "snapshot": zod.record(zod.string(), zod.unknown()).nullish()
+}))
+})
+
+
+export const SignCommitteeParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const signCommitteeBodyNoteMin = 1;
+export const signCommitteeBodyNoteMax = 4000;
+
+
+
+export const SignCommitteeBody = zod.object({
+  "action": zod.enum(['submit', 'review', 'approve', 'return']),
+  "revision": zod.string(),
+  "last": zod.string(),
+  "note": zod.string().min(signCommitteeBodyNoteMin).max(signCommitteeBodyNoteMax)
+})
+
+export const SignCommitteeResponse = zod.object({
+  "revision": zod.string(),
+  "status": zod.string(),
+  "blocks": zod.array(zod.string()),
+  "allowed": zod.array(zod.enum(['submit', 'review', 'approve', 'return'])),
+  "events": zod.array(zod.object({
+  "id": zod.string(),
+  "action": zod.string(),
+  "actor": zod.string(),
+  "role": zod.string(),
+  "note": zod.string(),
+  "revision": zod.string(),
+  "at": zod.string(),
+  "snapshot": zod.record(zod.string(), zod.unknown()).nullish()
+}))
+})
+
+
 export const ListBuyBoxesResponseItem = zod.object({
   "id": zod.string(),
   "name": zod.string(),

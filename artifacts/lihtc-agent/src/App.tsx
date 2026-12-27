@@ -5,6 +5,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { Redirect, Route, Switch, Router as WouterRouter, useLocation } from "wouter";
 import { FrontDoor } from "@/access/FrontDoor";
+import { Gate } from "@/access/Gate";
+import Committee from "@/pages/committee";
+import Team from "@/pages/team";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { Shell } from "@/components/shell";
 import { Toaster } from "@/components/ui/toaster";
@@ -86,6 +89,7 @@ function Workbench() {
     <>
       <Show when="signed-out">{location === "/" ? <FrontDoor /> : <Redirect to="/" />}</Show>
       <Show when="signed-in">
+        <Gate>
         <Shell>
           <ErrorBoundary resetKey={location}>
             <Switch>
@@ -95,10 +99,13 @@ function Workbench() {
               <Route path="/compare" component={Compare} />
               <Route path="/buy-boxes" component={BuyBoxes} />
               <Route path="/intake" component={Intake} />
+              <Route path="/committee" component={Committee} />
+              <Route path="/team" component={Team} />
               <Route component={NotFound} />
             </Switch>
           </ErrorBoundary>
         </Shell>
+        </Gate>
       </Show>
     </>
   );

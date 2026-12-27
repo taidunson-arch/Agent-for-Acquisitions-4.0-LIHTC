@@ -15,7 +15,7 @@ LIHTC mirror of the market-rate Agent for Acquisitions 4.0 (GitHub: taidunson-ar
 - `artifacts/api-server/lihtc/` — the user's `building-lihtc-excel-model` skill (builder, verifier, references). Source of truth for all underwriting math.
 - `artifacts/api-server/lihtc/engine.py` — runs build + verify and reads results back from the workbook
 - `artifacts/api-server/src/routes/deals.ts`, `src/lib/` — API, required-input gate, AI extraction and review
-- `lib/db/src/schema/lihtc.ts` — deals and buy boxes, private per signed-in user
+- `lib/db/src/schema/lihtc.ts` — firm-scoped deals, buy boxes, members, activity, committee signatures (the `owner` column holds the firm)
 - `artifacts/lihtc-agent/src/` — web workbench
 
 ## Architecture decisions
@@ -25,6 +25,12 @@ LIHTC mirror of the market-rate Agent for Acquisitions 4.0 (GitHub: taidunson-ar
 - A workbook that fails verifier QC is never exported. Compliance FAILs are deal findings, not QC failures.
 - Spec strings have a leading "=" stripped to prevent spreadsheet formula injection.
 
+## Team access and committee
+
+- Invitation only. `ACQ_FIRST_ADMIN_EMAIL_SHA256` (SHA-256 of the lowercase email) activates the first admin; after that use the Team page, or `node artifacts/api-server/assign-member.mjs <email> <role>`.
+- Permissions live in `artifacts/api-server/src/lib/access.ts`; signature rules in `src/lib/committee.ts`. Every query must filter by firm.
+- Submit, review and approve are three different people. IC Approved comes only from approval; Closed needs a current approval and an approver. Signed deals cannot be deleted.
+
 ## Not yet ported from 4.0
 
-Committee sign-off, team roles/firms, markets, strategy, portfolio risk, learning, execution/operations, IC slide deck and films.
+Markets, strategy, portfolio risk, learning, execution/operations, IC slide deck and films.

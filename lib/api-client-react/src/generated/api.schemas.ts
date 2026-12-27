@@ -129,3 +129,121 @@ export interface BuyBox {
   minLpIrrPct: number;
 }
 
+export type AccessRole = typeof AccessRole[keyof typeof AccessRole];
+
+
+export const AccessRole = {
+  viewer: 'viewer',
+  analyst: 'analyst',
+  reviewer: 'reviewer',
+  approver: 'approver',
+  admin: 'admin',
+} as const;
+
+export interface Access {
+  email: string;
+  firm: string;
+  role: AccessRole;
+}
+
+export interface Member {
+  id: string;
+  email: string;
+  role: string;
+  active: boolean;
+}
+
+export type MemberInputRole = typeof MemberInputRole[keyof typeof MemberInputRole];
+
+
+export const MemberInputRole = {
+  viewer: 'viewer',
+  analyst: 'analyst',
+  reviewer: 'reviewer',
+  approver: 'approver',
+  admin: 'admin',
+  removed: 'removed',
+} as const;
+
+export interface MemberInput {
+  /** @maxLength 254 */
+  email: string;
+  role: MemberInputRole;
+}
+
+export interface Activity {
+  id: string;
+  actor: string;
+  action: string;
+  details: string;
+  at: string;
+}
+
+export interface Team {
+  members: Member[];
+  activity: Activity[];
+}
+
+export interface CommitteeItem {
+  dealId: string;
+  name: string;
+  stage: string;
+  status: string;
+}
+
+/**
+ * @nullable
+ */
+export type SignatureSnapshot = { [key: string]: unknown } | null;
+
+export interface Signature {
+  id: string;
+  action: string;
+  actor: string;
+  role: string;
+  note: string;
+  revision: string;
+  at: string;
+  /** @nullable */
+  snapshot?: SignatureSnapshot;
+}
+
+export type CommitteeCaseAllowedItem = typeof CommitteeCaseAllowedItem[keyof typeof CommitteeCaseAllowedItem];
+
+
+export const CommitteeCaseAllowedItem = {
+  submit: 'submit',
+  review: 'review',
+  approve: 'approve',
+  return: 'return',
+} as const;
+
+export interface CommitteeCase {
+  revision: string;
+  status: string;
+  blocks: string[];
+  allowed: CommitteeCaseAllowedItem[];
+  events: Signature[];
+}
+
+export type SignatureInputAction = typeof SignatureInputAction[keyof typeof SignatureInputAction];
+
+
+export const SignatureInputAction = {
+  submit: 'submit',
+  review: 'review',
+  approve: 'approve',
+  return: 'return',
+} as const;
+
+export interface SignatureInput {
+  action: SignatureInputAction;
+  revision: string;
+  last: string;
+  /**
+     * @minLength 1
+     * @maxLength 4000
+     */
+  note: string;
+}
+
