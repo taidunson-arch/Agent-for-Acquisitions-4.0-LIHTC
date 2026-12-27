@@ -1,0 +1,50 @@
+building-lihtc-excel-model
+--------------------------
+
+Practitioner reference only. Not legal, tax, or financial advice.
+
+This skill builds and verifies LIHTC underwriting models for internal analysis by
+affordable-housing finance professionals. Permitted for personal, organizational, and
+client-facing LIHTC analysis. Use by an AI assistant operating on behalf of an
+authorized human user is expressly permitted.
+
+The workbooks this skill produces are NOT a substitute for the independent review of a
+CPA experienced in IRC §42 and qualified LIHTC tax counsel, and are NOT binding on any
+lender, syndicator, or state housing finance agency. Eligible basis, the applicable
+fraction, and the credit require cost certification before reliance. Every deal is
+different. Always review with your legal and financial advisors before relying on any
+output for an allocation submission, 8609 preparation, audit, or capital-event closing.
+
+Attribution
+-----------
+
+The domain QC content in references/proforma-qc-checklist.md is distilled from the
+HousingLabs360 practitioner cheatsheets ("22 Errors Hiding in Your Pro Forma" and the
+"Affordable Housing LIHTC Pro Forma Cheat Sheet"), used as practitioner reference. The
+22-error framework and its severity tiers are theirs; the mapping of each error to this
+skill's compliance-battery test IDs, and the distinction drawn between errors caught by
+a runtime test versus errors made structurally impossible by the model's design, are
+original to this skill.
+
+The build/verify/rollup script architecture, the deal-spec JSON contract, and the
+two-mode (script and Claude for Excel) operating pattern follow the conventions
+established by the sibling skill building-multifamily-excel-model, adapted here to the
+LIHTC tab set and the §42 chain.
+
+All other content in this skill — the 19-tab layout, the ~614 named ranges, the acyclic
+construction-interest estimate pattern, the monthly S-curve draw schedule, the
+residual-receipts waterfall, the 66-test compliance battery, the independent from-spec
+verifier, and the four canonical deal specs — is original to this skill.
+
+Statutory and program references (IRC §42, the OBBBA bond-test thresholds, the §42(g)
+minimum set-aside elections, §42(e) rehabilitation minimums, §42(i)(7) rights of first
+refusal) reflect the maintainer's understanding as of the assumption vintage recorded in
+each workbook. Tax law and state QAP requirements change; verify against current
+authority before relying on any threshold encoded here.
+
+Three fixes in this version — the portfolio rollup's recalculation fallback chain, the OBBBA
+post-2025 new-issuance sub-condition (P.L. 119-21) on the bond test, and the portable packaging
+script — originate from findings in an independent third-party deep-dive review that rebuilt and
+re-verified all four canonical deals in its own sandbox. Credit where due.
+
+AI = first draft · You = final judgment · Not legal advice

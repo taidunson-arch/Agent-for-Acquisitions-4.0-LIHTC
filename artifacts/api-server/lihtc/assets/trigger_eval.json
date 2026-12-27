@@ -1,0 +1,22 @@
+[
+  {"query": "ok so I've got a 4% bond deal in Springfield, 72 units, mixed 30/60 AMI with PBV on about 20 of them. I need to get this into a real model — something I can actually send our permanent lender next week, not just numbers in a chat window. TDC is running about 27.5M", "should_trigger": true},
+  {"query": "build me a LIHTC model for a 40 unit 9% new construction deal in Eugene. no boost, site isn't in a QCT. credit request is capped at 950k by the state per-project limit", "should_trigger": true},
+  {"query": "can you put this tax credit deal into a spreadsheet for me? 60 unit acq/rehab, average income election, there's a 400k seller carryback that has to be paid current", "should_trigger": true},
+  {"query": "i have a folder of about 8 deal spec json files for our 2027 pipeline. is there a way to build and check all of them at once and get one summary I can take to the investment committee", "should_trigger": true},
+  {"query": "my analyst built a LIHTC pro forma workbook and I want it checked before it goes to the syndicator. specifically want to know if the construction interest is calculated right and whether sources actually tie to uses", "should_trigger": true},
+  {"query": "working in the excel sidebar here — this is a 4% bond deal, need to get the 42 basis chain and the debt sizing built out properly in this workbook", "should_trigger": true},
+  {"query": "we're doing a 24 unit deal in Corvallis and the perm loan amount of 1.25M is already fixed from a prior sizing run. need the full model built around that number, don't resize it", "should_trigger": true},
+  {"query": "need a formula-driven workbook for a tax credit deal — the kind where the reviewer can change an assumption and watch the verdict change. 9% competitive, PIS 2028", "should_trigger": true},
+  {"query": "put together the excel for this 4 percent deal, i need the residual receipts waterfall modeled properly because our soft lenders split cash with the deferred fee", "should_trigger": true},
+  {"query": "underwrite this LIHTC deal for me and tell me whether it pencils. 72 units, 4% bond, Oregon. just want the overall read — basis, credits, equity, coverage — before I spend time on it", "should_trigger": false},
+  {"query": "what's my qualified basis if eligible basis is 24.7M, I'm in a DDA so I get the 130 boost, and 71 of my 72 units are LIHTC?", "should_trigger": false},
+  {"query": "can you review this LPA? mainly worried about the adjuster language and whether the year 15 exit provisions are market", "should_trigger": false},
+  {"query": "draft an IC memo for our Springfield tax credit deal. I've already got all the underwriting done, just need the narrative write-up for committee", "should_trigger": false},
+  {"query": "build me an apartment acquisition model in excel — 180 units, class B garden, value add play, we're buying at a 5.2 going in cap and pushing rents about 200 a door", "should_trigger": false},
+  {"query": "how does the 25% bond financing test actually work post-OBBBA? trying to understand whether land goes in the denominator", "should_trigger": false},
+  {"query": "size the permanent debt on this affordable deal — stabilized NOI is 275k, 1.15 coverage, 6.25% over 35 years. what loan does that support", "should_trigger": false},
+  {"query": "will our deal score well under the Oregon QAP this round? we're an out of state developer with no prior Oregon execution and I'm worried about the threshold requirements", "should_trigger": false},
+  {"query": "our 4% deal came in with the deferred fee at 95% of the total fee. is that going to be a problem with the syndicator or is that normal for a deeply restricted deal?", "should_trigger": false},
+  {"query": "clean up this rent roll for me, its a mess — the AMI column has some blanks and the unit numbers are inconsistent. its an existing LIHTC property, 60 units", "should_trigger": false},
+  {"query": "run a persona review on the underwriting we just finished for the Salem preservation deal — want the adversarial pass before this goes anywhere", "should_trigger": false}
+]

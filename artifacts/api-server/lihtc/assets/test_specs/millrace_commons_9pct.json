@@ -1,0 +1,411 @@
+{
+  "deal": {
+    "deal_name": "Millrace Commons",
+    "sponsor": "Cascadia Community Housing Trust",
+    "address": "Illustrative infill site, Eugene, OR 97402",
+    "deal_state": "OR",
+    "deal_type": "9_pct_NC",
+    "pis_year": 2028,
+    "pis_month": 9,
+    "total_units": 40,
+    "lihtc_units": 40,
+    "setaside_election": "20_50",
+    "obbba_status": "n_a",
+    "state_safe_harbor_floor": 0,
+    "qct_dda": false,
+    "build_date": "2026-08-26",
+    "analyst": "Development Underwriting Team"
+  },
+  "assumption_vintage": {
+    "label": "Q3 2026 underwriting",
+    "date": "2026-08-15",
+    "ami_effective_date": "2026-04-15",
+    "ua_effective_date": "2026-01-01",
+    "qap_year": 2026,
+    "sources": {
+      "applicable_pct": "IRC §42(b)(1) — floating 9% rate, month of carryover allocation",
+      "boost": "n/a — site is not in a QCT or DDA",
+      "tbl": "Not yet applied — pending confirmation of the 2026 OHCS threshold basis limit",
+      "credit_pricing": "Indicative syndicator LOI, dated Aug 2026 (not yet executed)",
+      "state_credit": "n/a — Oregon has no parallel state LIHTC credit program",
+      "perm_rate": "Permanent lender term sheet, community-development lender, dated Aug 2026",
+      "perm_loan": "n/a — sizing_mode is constrained",
+      "construction_loan": "Construction lender term sheet, dated Aug 2026",
+      "vacancy": "OHCS underwriting standards and comparable property data",
+      "other_income": "Comparable property operating statements",
+      "opex": "T-12 operating statements from comparable OHCS-monitored properties",
+      "reserves": "OHCS minimum replacement reserve guidance",
+      "rent_growth": "OHCS underwriting standards (AMI-linked growth convention)",
+      "opex_growth": "OHCS underwriting standards",
+      "qap_caps": "2026 OHCS Qualified Allocation Plan",
+      "bond_proceeds": "n/a — not a bond-financed deal",
+      "exit_cap": "Broker opinion of value, restricted-rent comparable sales",
+      "soft_sources": "OHCS and City of Eugene award/commitment letters (indicative, pre-award)",
+      "partnership": "LPA term sheet (draft)",
+      "pay_in": "LPA draft pay-in schedule",
+      "hurdles": "Syndicator LOI and OHCS underwriting standards"
+    }
+  },
+  "credit": {
+    "tbl": 0,
+    "applicable_pct": 0.09,
+    "credit_requested": 950000,
+    "credit_cap_project": 0,
+    "credit_pricing": 0.88,
+    "investor_adjustments": 100000,
+    "state_credit": {
+      "enabled": false
+    },
+    "pay_in_tranches": [
+      {
+        "trigger": "Closing",
+        "phase": "closing",
+        "year": 0,
+        "pct": 0.15
+      },
+      {
+        "trigger": "Construction completion / loan conversion",
+        "phase": "completion",
+        "year": 1,
+        "pct": 0.55
+      },
+      {
+        "trigger": "Stabilization (90% occupancy, 3-month DSCR test)",
+        "phase": "stabilization",
+        "year": 2,
+        "pct": 0.2
+      },
+      {
+        "trigger": "8609 issuance / final cost certification",
+        "phase": "8609",
+        "year": 2,
+        "pct": 0.1
+      }
+    ]
+  },
+  "fees": {
+    "dev_fee_cap_pct": 0.15,
+    "dev_fee_cap_basis": "eligible_basis_ex_fee",
+    "pogc_cap_pct": 0.14,
+    "min_rehab_per_unit": 0,
+    "min_rehab_pct": 0.1,
+    "dev_fee_cash_at_closing_pct": 0.15,
+    "dev_fee_cash_at_completion_pct": 0.35,
+    "dev_fee_final_year": 2,
+    "ddf_rate": 0.0,
+    "ddf_warn_pct": 0.5,
+    "ddf_target_payoff_years": 10,
+    "ddf_max_payoff_years": 15,
+    "ddf_before_rr": true,
+    "lp_am_fee_y1": 4000,
+    "lp_am_fee_growth": 0.03,
+    "gp_fee_y1": 7500,
+    "gp_fee_growth": 0.03,
+    "rr_lender_split": 0.5,
+    "lp_cash_share": 0.1,
+    "lp_exit_share": 0.1
+  },
+  "bond": {
+    "pre_obbba_threshold": 0.5,
+    "post_obbba_threshold": 0.25,
+    "proceeds": 0,
+    "cushion_warn_pp": 3.0,
+    "obbba_bond_year": 2026
+  },
+  "construction": {
+    "loan_amount": 0,
+    "rate": 0.08,
+    "term_months": 22,
+    "construction_months": 15,
+    "leaseup_months": 5,
+    "s_curve_steepness": 6.0,
+    "soft_at_closing_pct": 1.0,
+    "draw_factor": 0.55
+  },
+  "operations": {
+    "vacancy_pct": 0.05,
+    "vacancy_pct_hap": 0.05,
+    "vacancy_pct_market": 0.07,
+    "leaseup_vacancy_addon": [
+      0.04,
+      0.015
+    ],
+    "other_income_y1": 10000,
+    "other_income_collection_pct": 0.9,
+    "mgmt_fee_pct": 0.05,
+    "replacement_reserve_per_unit": 300,
+    "replacement_reserve_min_per_unit": 275,
+    "operating_reserve_months": 6,
+    "opex": {
+      "taxes": 15000,
+      "insurance": 45000,
+      "utilities": 50000,
+      "repairs_maintenance": 60000,
+      "payroll": 75000,
+      "admin": 45000,
+      "marketing": 8000,
+      "other": 22000
+    },
+    "growth": {
+      "rent_lihtc": 0.023,
+      "rent_hap": 0.023,
+      "rent_market": 0.03,
+      "other_income": 0.02,
+      "opex_blended": 0.03,
+      "opex": {
+        "taxes": 0.028,
+        "insurance": 0.045,
+        "utilities": 0.035,
+        "repairs_maintenance": 0.028,
+        "payroll": 0.032,
+        "admin": 0.03,
+        "marketing": 0.025,
+        "other": 0.03
+      },
+      "reserves": 0.028,
+      "cpi": 0.025
+    }
+  },
+  "benchmarks": {
+    "expense_ratio": [
+      0.45,
+      0.7
+    ],
+    "opex_per_unit": [
+      6000,
+      10000
+    ]
+  },
+  "debt": {
+    "perm": {
+      "sizing_mode": "constrained",
+      "loan_amount": 0,
+      "lender_type": "Community development lender",
+      "rate": 0.06,
+      "amort_years": 30,
+      "term_years": 17,
+      "io_months": 0,
+      "dcr_required": 1.15,
+      "dcr_floor_y1": 1.1,
+      "dcr_floor_min": 1.1,
+      "ltv_max": 0,
+      "value_cap_rate": 0,
+      "loan_cap": 0
+    },
+    "soft_sources": [
+      {
+        "name": "OHCS HOME Investment Partnerships Program",
+        "amount": 1500000,
+        "mandatory": false,
+        "rate": 0.01,
+        "term_years": 30,
+        "annual_payment": 0
+      },
+      {
+        "name": "OHCS General Housing Account Program (GHAP)",
+        "amount": 1800000,
+        "mandatory": false,
+        "rate": 0.01,
+        "term_years": 30,
+        "annual_payment": 0
+      },
+      {
+        "name": "City of Eugene Affordable Housing Trust Fund",
+        "amount": 400000,
+        "mandatory": false,
+        "rate": 0.03,
+        "term_years": 20,
+        "annual_payment": 0
+      }
+    ],
+    "grants": 50000,
+    "gp_equity": 25000
+  },
+  "exit": {
+    "scenario": "fmv",
+    "exit_cap_rate": 0.07,
+    "selling_costs_pct": 0.02,
+    "exit_tax_liability": 0
+  },
+  "hurdles": {
+    "lp_irr_hurdle": 0.055,
+    "lp_em_hurdle": 1.15,
+    "tie_tol": 1.0,
+    "tol_upstream_rel": 0.02,
+    "tol_upstream_dcr": 0.05,
+    "tol_upstream_irr": 0.02,
+    "conversion_gap_tol": 0.01,
+    "vintage_max_days": 90,
+    "ami_max_age_days": 400,
+    "ua_max_age_days": 400
+  },
+  "unit_mix": [
+    {
+      "type": "1BR — LIHTC 50% AMI",
+      "units": 5,
+      "sf": 600,
+      "ami_pct": 0.5,
+      "rent_basis": "lihtc",
+      "gross_rent": 950,
+      "utility_allowance": 65,
+      "lihtc": 1,
+      "max_lihtc_rent": 1020
+    },
+    {
+      "type": "2BR — LIHTC 50% AMI",
+      "units": 5,
+      "sf": 820,
+      "ami_pct": 0.5,
+      "rent_basis": "lihtc",
+      "gross_rent": 1150,
+      "utility_allowance": 85,
+      "lihtc": 1,
+      "max_lihtc_rent": 1225
+    },
+    {
+      "type": "1BR — LIHTC 60% AMI",
+      "units": 12,
+      "sf": 600,
+      "ami_pct": 0.6,
+      "rent_basis": "lihtc",
+      "gross_rent": 1150,
+      "utility_allowance": 65,
+      "lihtc": 1,
+      "max_lihtc_rent": 1225
+    },
+    {
+      "type": "2BR — LIHTC 60% AMI",
+      "units": 14,
+      "sf": 820,
+      "ami_pct": 0.6,
+      "rent_basis": "lihtc",
+      "gross_rent": 1375,
+      "utility_allowance": 85,
+      "lihtc": 1,
+      "max_lihtc_rent": 1470
+    },
+    {
+      "type": "3BR — LIHTC 60% AMI",
+      "units": 4,
+      "sf": 1000,
+      "ami_pct": 0.6,
+      "rent_basis": "lihtc",
+      "gross_rent": 1580,
+      "utility_allowance": 110,
+      "lihtc": 1,
+      "max_lihtc_rent": 1695
+    }
+  ],
+  "budget": [
+    {
+      "name": "Land acquisition",
+      "amount": 1000000,
+      "category": "land"
+    },
+    {
+      "name": "Direct construction costs",
+      "amount": 9170000,
+      "category": "hard"
+    },
+    {
+      "name": "General conditions",
+      "amount": 528000,
+      "category": "hard",
+      "pogc": true
+    },
+    {
+      "name": "Contractor overhead & profit",
+      "amount": 472000,
+      "category": "hard",
+      "pogc": true
+    },
+    {
+      "name": "Hard cost contingency",
+      "amount": 508500,
+      "category": "contingency"
+    },
+    {
+      "name": "Architecture & engineering",
+      "amount": 611000,
+      "category": "soft"
+    },
+    {
+      "name": "Permits & system development charges",
+      "amount": 361000,
+      "category": "soft"
+    },
+    {
+      "name": "Environmental, geotechnical & testing",
+      "amount": 67000,
+      "category": "soft"
+    },
+    {
+      "name": "Legal — organizational & LIHTC",
+      "amount": 100000,
+      "category": "soft"
+    },
+    {
+      "name": "Market study & appraisal",
+      "amount": 19000,
+      "category": "soft"
+    },
+    {
+      "name": "Soft cost contingency",
+      "amount": 56000,
+      "category": "soft"
+    },
+    {
+      "name": "Construction loan origination fee",
+      "amount": 100000,
+      "category": "financing"
+    },
+    {
+      "name": "Permanent loan origination fee",
+      "amount": 53000,
+      "category": "financing"
+    },
+    {
+      "name": "Capitalized operating reserve",
+      "amount": 264000,
+      "category": "reserves"
+    },
+    {
+      "name": "Initial replacement reserve deposit",
+      "amount": 13000,
+      "category": "reserves"
+    },
+    {
+      "name": "Developer fee",
+      "amount": 1100000,
+      "category": "developer_fee"
+    },
+    {
+      "name": "Marketing & lease-up costs",
+      "amount": 19000,
+      "category": "other"
+    },
+    {
+      "name": "Miscellaneous / owner contingency",
+      "amount": 8000,
+      "category": "other"
+    }
+  ],
+  "upstream": {},
+  "notes": [
+    "This is a competitive 9% round: credit_requested ($950,000) is set below the qualified-basis ceiling to model a state award that is capped by the per-project limit rather than by basis — exercises the credit-binding-constraint display on 07/14 (A14).",
+    "No QCT/DDA boost claimed — site is not in a designated area.",
+    "20/50 minimum set-aside election: 10 of 40 units (25%) at 50% AMI clears the 20% threshold with room to spare.",
+    "Example deal for skill testing and documentation — all figures are illustrative composites, not a real transaction."
+  ],
+  "form_8609": {
+    "bin": "",
+    "pis_note": "Single-building BIN",
+    "cost_cert_note": "Not yet started",
+    "state_credit_note": "Oregon has no parallel state LIHTC credit program"
+  },
+  "parties": {
+    "syndicator": "Meridian Housing Investors",
+    "construction_lender": "First Interstate Community Bank",
+    "perm_lender": "Community Housing Capital Fund"
+  }
+}

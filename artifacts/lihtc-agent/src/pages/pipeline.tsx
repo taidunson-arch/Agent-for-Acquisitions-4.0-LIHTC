@@ -1,0 +1,82 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { getListDealsQueryKey, useCreateDeal, useListDeals, useListTemplates, useUpdateDeal } from "@workspace/api-client-react";
+import { useState } from "react";
+import { Link, useLocation } from "wouter";
+import { PageHead } from "@/components/shell";
+import { Btn, ErrorState, Section, Sk, Verdict } from "@/components/ui-kit";
+import { useToast } from "@/hooks/use-toast";
+import { head } from "@/lib/deal";
+import { errorText, mult, num, STAGES, STAGE_LABEL, TYPE_LABEL, usd } from "@/lib/fmt";
+
+export default function Pipeline() {
+  const q = useListDeals();
+  const samples = useListTemplates();
+  const create = useCreateDeal();
+  const update = useUpdateDeal();
+  const client = useQueryClient();
+  const { toast } = useToast();
+  const [, go] = useLocation();
+  const [name, setName] = useState("");
+  const [template, setTemplate] = useState("");
+  const add = () =>
+    create.mutate(
+      { data: { name: name.trim() || undefined, templateId: template || undefined } },
+      {
+        onSuccess: (d) => {
+          client.invalidateQueries({ queryKey: getListDealsQueryKey() });
+          go(`/deals/${d.id}`);
+        },
+        onError: (e) => toast({ title: "Could not create the deal", description: errorText(e), variant: "destructive" }),
+      },
+    );
+  return (
+    <>
+      <PageHead kicker="Investment desk" title="Deal pipeline" />
+      <Section title="New deal" className="mb-6">
+        <div className="p-4 flex flex-wrap gap-2 items-center">
+          <input className="field !w-64" aria-label="Deal name" placeholder="Deal name" maxLength={160} value={name} onChange={(e) => setName(e.target.value)} />
+          <select className="field !w-auto" aria-label="Starting point" value={template} onChange={(e) => setTemplate(e.target.value)}>
+            <option value="">Blank deal</option>
+            {samples.data?.map((t) => (
+              <option key={t.id} value={t.id}>Sample: {t.name} ({TYPE_LABEL[t.dealType]}, {t.units} units)</option>
+            ))}
+          </select>
+          <Btn disabled={create.isPending} onClick={add}>{create.isPending ? "Underwriting…" : "Create deal"}</Btn>
+          <Link href="/intake"><Btn variant="line">Upload deal package</Btn></Link>
+        </div>
+      </Section>
+      {q.isLoading ? <Sk className="h-48" /> : q.isError ? <ErrorState onRetry={() => q.refetch()} /> : (
+        <Section title="Pipeline" kicker={`${q.data?.length ?? 0} deals`}>
+          <div className="overflow-auto">
+            <table className="dt w-full">
+              <thead><tr>{["Deal", "Type", "Units", "TDC", "Annual credit", "Min DCR", "Stage", "Verdict"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+              <tbody>
+                {q.data?.map((d) => (
+                  <tr key={d.id}>
+                    <td><Link className="underline font-semibold" href={`/deals/${d.id}`}>{d.name}</Link></td>
+                    <td>{TYPE_LABEL[(d.spec as any).deal?.deal_type] ?? "—"}</td>
+                    <td>{num((d.spec as any).deal?.total_units)}</td>
+                    <td>{usd(head(d).TDC_TOTAL, true)}</td>
+                    <td>{usd(head(d).ANNUAL_CREDIT, true)}</td>
+                    <td>{mult(head(d).DCR_MIN)}</td>
+                    <td>
+                      <select className="field !w-auto !py-1" aria-label={`Stage for ${d.name}`} value={d.stage}
+                        onChange={(e) => update.mutate({ id: d.id, data: { stage: e.target.value as any } }, {
+                          onSuccess: () => client.invalidateQueries({ queryKey: getListDealsQueryKey() }),
+                          onError: (err) => toast({ title: errorText(err), variant: "destructive" }),
+                        })}>
+                        {STAGES.map((s) => <option key={s} value={s}>{STAGE_LABEL[s]}</option>)}
+                      </select>
+                    </td>
+                    <td><Verdict v={d.results ? head(d).VERDICT : "Draft"} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {!q.data?.length && <p className="p-4 text-sm">No deals yet. Start with a sample above.</p>}
+        </Section>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Agent for Acquisitions 4.0 LIHTC"
+description = "LIHTC acquisitions underwriting workbench for affordable housing teams: tax credit underwriting, 66-test compliance battery, pipeline, buy boxes, document intake and Excel model exports."
+version = "1.0.0"
+id = "artifacts/lihtc-agent"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 24317
+
+[services.development]
+run = "pnpm --filter @workspace/lihtc-agent run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/lihtc-agent", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/lihtc-agent/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "24317"
+BASE_PATH = "/"

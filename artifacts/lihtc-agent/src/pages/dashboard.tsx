@@ -1,0 +1,60 @@
+import { useListDeals } from "@workspace/api-client-react";
+import { Link } from "wouter";
+import { PageHead } from "@/components/shell";
+import { Btn, Empty, ErrorState, Section, Sk, Stat, Verdict } from "@/components/ui-kit";
+import { head } from "@/lib/deal";
+import { num, STAGES, STAGE_LABEL, usd } from "@/lib/fmt";
+
+export default function Dashboard() {
+  const q = useListDeals();
+  if (q.isLoading) return <Sk className="h-64" />;
+  if (q.isError) return <ErrorState onRetry={() => q.refetch()} />;
+  const deals = q.data ?? [];
+  const live = deals.filter((d) => d.stage !== "passed");
+  const total = (key: string) => live.reduce((s, d) => s + (head(d)[key] || 0), 0);
+  const units = live.reduce((s, d) => s + ((d.spec as any).deal?.total_units || 0), 0);
+  const count = (v: string) => live.filter((d) => head(d).VERDICT === v).length;
+  const attention = live.filter((d) => !d.results || head(d).VERDICT !== "Go");
+  return (
+    <>
+      <PageHead kicker="Command center" title="Affordable portfolio" />
+      <div className="grid grid-cols-2 lg:grid-cols-4 border-t border-l border-ink/25 mb-6">
+        <Stat label="Active deals" value={num(live.length)} sub={`${num(units)} units`} />
+        <Stat label="Total development cost" value={usd(total("TDC_TOTAL"), true)} />
+        <Stat label="Tax credit equity" value={usd(total("TOTAL_TC_EQUITY"), true)} sub={`${usd(total("ANNUAL_CREDIT"), true)} annual credit`} />
+        <Stat label="Go · Conditional · No-Go" value={`${count("Go")} · ${count("Conditional")} · ${count("No-Go")}`} />
+      </div>
+      {!deals.length ? (
+        <div className="panel">
+          <Empty title="No deals yet" body="Load a sample deal or upload a deal package to run your first underwrite."
+            action={<div className="flex gap-2"><Link href="/pipeline"><Btn>Open pipeline</Btn></Link><Link href="/intake"><Btn variant="line">Upload package</Btn></Link></div>} />
+        </div>
+      ) : (
+        <div className="grid lg:grid-cols-[2fr_1fr] gap-6">
+          <Section title="Needs attention" kicker={`${attention.length} deals`}>
+            {attention.map((d) => (
+              <Link key={d.id} href={`/deals/${d.id}`} className="flex items-center justify-between gap-3 px-4 py-3 border-b border-border hover:bg-muted">
+                <div className="min-w-0">
+                  <div className="font-semibold truncate">{d.name}</div>
+                  <div className="font-mono text-[10px] uppercase text-muted-foreground">
+                    {d.results ? `${head(d).FAIL_COUNT} fail · ${head(d).WARN_COUNT} warn` : "Inputs incomplete"}
+                  </div>
+                </div>
+                {d.results ? <Verdict v={head(d).VERDICT} /> : <Verdict v="Draft" />}
+              </Link>
+            ))}
+            {!attention.length && <p className="p-4 text-sm">Every active deal is a Go.</p>}
+          </Section>
+          <Section title="Stages">
+            {STAGES.map((s) => (
+              <div key={s} className="flex justify-between px-4 py-2 border-b border-border font-mono text-xs uppercase">
+                <span>{STAGE_LABEL[s]}</span>
+                <span>{deals.filter((d) => d.stage === s).length}</span>
+              </div>
+            ))}
+          </Section>
+        </div>
+      )}
+    </>
+  );
+}

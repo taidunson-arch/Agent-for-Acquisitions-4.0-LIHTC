@@ -1,0 +1,404 @@
+{
+  "deal": {
+    "deal_name": "Alder Grove Apartments",
+    "sponsor": "Willamette Valley Housing Partners, LLC",
+    "address": "Illustrative infill site, Corvallis, OR 97330",
+    "deal_state": "OR",
+    "deal_type": "4_pct_bond_NC",
+    "pis_year": 2028,
+    "pis_month": 8,
+    "total_units": 24,
+    "lihtc_units": 24,
+    "setaside_election": "40_60",
+    "obbba_status": "post_obbba",
+    "state_safe_harbor_floor": 0,
+    "qct_dda": true,
+    "build_date": "2026-08-26",
+    "analyst": "Development Underwriting Team"
+  },
+  "assumption_vintage": {
+    "label": "Q3 2026 underwriting",
+    "date": "2026-08-15",
+    "ami_effective_date": "2026-04-15",
+    "ua_effective_date": "2026-01-01",
+    "qap_year": 2026,
+    "sources": {
+      "applicable_pct": "IRC §42(b)(3) — fixed 4% applicable percentage floor",
+      "boost": "HUD QCT/DDA mapping tool, accessed Aug 2026",
+      "tbl": "Not yet applied — pending confirmation of the 2026 OHCS threshold basis limit",
+      "credit_pricing": "Indicative syndicator LOI, dated Aug 2026 (not yet executed)",
+      "state_credit": "n/a — Oregon has no parallel state LIHTC credit program",
+      "perm_rate": "sizing-lihtc-permanent-debt skill output, dated Aug 2026 — upstream-sized loan carried forward",
+      "perm_loan": "sizing-lihtc-permanent-debt skill output, dated Aug 2026",
+      "construction_loan": "Construction lender term sheet, dated Aug 2026",
+      "vacancy": "OHCS underwriting standards and comparable property data",
+      "other_income": "Comparable property operating statements",
+      "opex": "T-12 operating statements from comparable OHCS-monitored properties",
+      "reserves": "OHCS minimum replacement reserve guidance",
+      "rent_growth": "OHCS underwriting standards (AMI-linked growth convention)",
+      "opex_growth": "OHCS underwriting standards",
+      "qap_caps": "2026 OHCS Qualified Allocation Plan",
+      "bond_proceeds": "Oregon private activity bond volume cap allocation (indicative)",
+      "exit_cap": "Broker opinion of value, restricted-rent comparable sales",
+      "soft_sources": "OHCS award/commitment letters (indicative, pre-award)",
+      "partnership": "LPA term sheet (draft)",
+      "pay_in": "LPA draft pay-in schedule",
+      "hurdles": "Syndicator LOI and OHCS underwriting standards"
+    }
+  },
+  "credit": {
+    "tbl": 0,
+    "credit_requested": 0,
+    "credit_cap_project": 0,
+    "credit_pricing": 0.92,
+    "investor_adjustments": 75000,
+    "state_credit": {
+      "enabled": false
+    },
+    "pay_in_tranches": [
+      {
+        "trigger": "Closing",
+        "phase": "closing",
+        "year": 0,
+        "pct": 0.2
+      },
+      {
+        "trigger": "Construction completion / loan conversion",
+        "phase": "completion",
+        "year": 1,
+        "pct": 0.5
+      },
+      {
+        "trigger": "Stabilization (90% occupancy, 3-month DSCR test)",
+        "phase": "stabilization",
+        "year": 2,
+        "pct": 0.2
+      },
+      {
+        "trigger": "8609 issuance / final cost certification",
+        "phase": "8609",
+        "year": 2,
+        "pct": 0.1
+      }
+    ]
+  },
+  "fees": {
+    "dev_fee_cap_pct": 0.15,
+    "dev_fee_cap_basis": "eligible_basis_ex_fee",
+    "pogc_cap_pct": 0.14,
+    "min_rehab_per_unit": 0,
+    "min_rehab_pct": 0.1,
+    "dev_fee_cash_at_closing_pct": 0.15,
+    "dev_fee_cash_at_completion_pct": 0.35,
+    "dev_fee_final_year": 2,
+    "ddf_rate": 0.0,
+    "ddf_warn_pct": 0.5,
+    "ddf_target_payoff_years": 10,
+    "ddf_max_payoff_years": 15,
+    "ddf_before_rr": true,
+    "lp_am_fee_y1": 3500,
+    "lp_am_fee_growth": 0.03,
+    "gp_fee_y1": 6000,
+    "gp_fee_growth": 0.03,
+    "rr_lender_split": 0.5,
+    "lp_cash_share": 0.1,
+    "lp_exit_share": 0.1
+  },
+  "bond": {
+    "pre_obbba_threshold": 0.5,
+    "post_obbba_threshold": 0.25,
+    "proceeds": 6500000,
+    "cushion_warn_pp": 3.0,
+    "obbba_bond_year": 2026,
+    "proceeds_post_2025": 300000
+  },
+  "construction": {
+    "loan_amount": 0,
+    "rate": 0.0775,
+    "term_months": 20,
+    "construction_months": 14,
+    "leaseup_months": 5,
+    "s_curve_steepness": 6.0,
+    "soft_at_closing_pct": 1.0,
+    "draw_factor": 0.55
+  },
+  "operations": {
+    "vacancy_pct": 0.05,
+    "vacancy_pct_hap": 0.05,
+    "vacancy_pct_market": 0.07,
+    "leaseup_vacancy_addon": [
+      0.03,
+      0.01
+    ],
+    "other_income_y1": 6000,
+    "other_income_collection_pct": 0.9,
+    "mgmt_fee_pct": 0.05,
+    "replacement_reserve_per_unit": 300,
+    "replacement_reserve_min_per_unit": 275,
+    "operating_reserve_months": 6,
+    "opex": {
+      "taxes": 10000,
+      "insurance": 28000,
+      "utilities": 30000,
+      "repairs_maintenance": 38000,
+      "payroll": 50000,
+      "admin": 30000,
+      "marketing": 6000,
+      "other": 14000
+    },
+    "growth": {
+      "rent_lihtc": 0.023,
+      "rent_hap": 0.023,
+      "rent_market": 0.03,
+      "other_income": 0.02,
+      "opex_blended": 0.03,
+      "opex": {
+        "taxes": 0.028,
+        "insurance": 0.045,
+        "utilities": 0.035,
+        "repairs_maintenance": 0.028,
+        "payroll": 0.032,
+        "admin": 0.03,
+        "marketing": 0.025,
+        "other": 0.03
+      },
+      "reserves": 0.028,
+      "cpi": 0.025
+    }
+  },
+  "benchmarks": {
+    "expense_ratio": [
+      0.45,
+      0.7
+    ],
+    "opex_per_unit": [
+      6000,
+      10000
+    ]
+  },
+  "debt": {
+    "perm": {
+      "sizing_mode": "upstream",
+      "loan_amount": 1250000,
+      "lender_type": "State HFA-approved permanent lender",
+      "rate": 0.06,
+      "amort_years": 30,
+      "term_years": 17,
+      "io_months": 0,
+      "dcr_required": 1.15,
+      "dcr_floor_y1": 1.1,
+      "dcr_floor_min": 1.1,
+      "ltv_max": 0,
+      "value_cap_rate": 0,
+      "loan_cap": 0
+    },
+    "soft_sources": [
+      {
+        "name": "OHCS HOME Investment Partnerships Program",
+        "amount": 1700000,
+        "mandatory": false,
+        "rate": 0.01,
+        "term_years": 30,
+        "annual_payment": 0
+      },
+      {
+        "name": "OHCS General Housing Account Program (GHAP)",
+        "amount": 1300000,
+        "mandatory": false,
+        "rate": 0.01,
+        "term_years": 30,
+        "annual_payment": 0
+      },
+      {
+        "name": "City of Corvallis Affordable Housing Fund",
+        "amount": 300000,
+        "mandatory": false,
+        "rate": 0.03,
+        "term_years": 20,
+        "annual_payment": 0
+      }
+    ],
+    "grants": 30000,
+    "gp_equity": 15000
+  },
+  "exit": {
+    "scenario": "fmv",
+    "exit_cap_rate": 0.0675,
+    "selling_costs_pct": 0.02,
+    "exit_tax_liability": 0
+  },
+  "hurdles": {
+    "lp_irr_hurdle": 0.055,
+    "lp_em_hurdle": 1.15,
+    "tie_tol": 1.0,
+    "tol_upstream_rel": 0.02,
+    "tol_upstream_dcr": 0.05,
+    "tol_upstream_irr": 0.02,
+    "conversion_gap_tol": 0.01,
+    "vintage_max_days": 90,
+    "ami_max_age_days": 400,
+    "ua_max_age_days": 400
+  },
+  "unit_mix": [
+    {
+      "type": "Studio — LIHTC 60% AMI",
+      "units": 7,
+      "sf": 450,
+      "ami_pct": 0.6,
+      "rent_basis": "lihtc",
+      "gross_rent": 850,
+      "utility_allowance": 0,
+      "lihtc": 1,
+      "max_lihtc_rent": 900
+    },
+    {
+      "type": "1BR — LIHTC 60% AMI",
+      "units": 7,
+      "sf": 620,
+      "ami_pct": 0.6,
+      "rent_basis": "lihtc",
+      "gross_rent": 1150,
+      "utility_allowance": 65,
+      "lihtc": 1,
+      "max_lihtc_rent": 1225
+    },
+    {
+      "type": "2BR — LIHTC 60% AMI",
+      "units": 8,
+      "sf": 850,
+      "ami_pct": 0.6,
+      "rent_basis": "lihtc",
+      "gross_rent": 1375,
+      "utility_allowance": 85,
+      "lihtc": 1,
+      "max_lihtc_rent": 1470
+    },
+    {
+      "type": "3BR — LIHTC 60% AMI",
+      "units": 2,
+      "sf": 1050,
+      "ami_pct": 0.6,
+      "rent_basis": "lihtc",
+      "gross_rent": 1580,
+      "utility_allowance": 110,
+      "lihtc": 1,
+      "max_lihtc_rent": 1695
+    }
+  ],
+  "budget": [
+    {
+      "name": "Land acquisition",
+      "amount": 600000,
+      "category": "land"
+    },
+    {
+      "name": "Direct construction costs",
+      "amount": 5500000,
+      "category": "hard"
+    },
+    {
+      "name": "General conditions",
+      "amount": 320000,
+      "category": "hard",
+      "pogc": true
+    },
+    {
+      "name": "Contractor overhead & profit",
+      "amount": 285000,
+      "category": "hard",
+      "pogc": true
+    },
+    {
+      "name": "Hard cost contingency",
+      "amount": 305250,
+      "category": "contingency"
+    },
+    {
+      "name": "Architecture & engineering",
+      "amount": 370000,
+      "category": "soft"
+    },
+    {
+      "name": "Permits & system development charges",
+      "amount": 220000,
+      "category": "soft"
+    },
+    {
+      "name": "Environmental, geotechnical & testing",
+      "amount": 40000,
+      "category": "soft"
+    },
+    {
+      "name": "Legal — organizational & LIHTC",
+      "amount": 60000,
+      "category": "soft"
+    },
+    {
+      "name": "Market study & appraisal",
+      "amount": 12000,
+      "category": "soft"
+    },
+    {
+      "name": "Soft cost contingency",
+      "amount": 35000,
+      "category": "soft"
+    },
+    {
+      "name": "Construction loan origination fee",
+      "amount": 60000,
+      "category": "financing"
+    },
+    {
+      "name": "Permanent loan origination fee",
+      "amount": 32000,
+      "category": "financing"
+    },
+    {
+      "name": "Bond issuance costs",
+      "amount": 75000,
+      "category": "financing"
+    },
+    {
+      "name": "Capitalized operating reserve",
+      "amount": 160000,
+      "category": "reserves"
+    },
+    {
+      "name": "Initial replacement reserve deposit",
+      "amount": 7800,
+      "category": "reserves"
+    },
+    {
+      "name": "Developer fee",
+      "amount": 780000,
+      "category": "developer_fee"
+    },
+    {
+      "name": "Marketing & lease-up costs",
+      "amount": 12000,
+      "category": "other"
+    },
+    {
+      "name": "Miscellaneous / owner contingency",
+      "amount": 5000,
+      "category": "other"
+    }
+  ],
+  "upstream": {},
+  "notes": [
+    "Permanent loan sizing mode is 'upstream': $1,250,000 is carried forward from a prior sizing-lihtc-permanent-debt run rather than resized here. This is deliberately set a bit above what 09's own constrained-mode DCR test would independently support, to exercise the loan-headroom WARN (14, B4) that is unique to upstream mode — confirm MAX_LOAN and LOAN_HEADROOM read correctly against it.",
+    "OBBBA transition-rule demonstration: only $300,000 of the $6.5M bond proceeds is modeled as post-12/31/2025 issuance (~3.4% of aggregate basis, below the 5% statutory floor under P.L. 119-21), so the 25% threshold is NOT earned — the controlling threshold snaps to 50% and A17 flags it. The headline bond test still passes at ~73.7% vs 50%, which is the point: the sub-condition and the aggregate threshold are independent tests, and clearing one does not clear the other.",
+    "Example deal for skill testing and documentation — all figures are illustrative composites, not a real transaction."
+  ],
+  "form_8609": {
+    "bin": "",
+    "pis_note": "Single-building BIN",
+    "cost_cert_note": "Not yet started",
+    "state_credit_note": "Oregon has no parallel state LIHTC credit program"
+  },
+  "parties": {
+    "syndicator": "Meridian Housing Investors",
+    "construction_lender": "First Interstate Community Bank",
+    "perm_lender": "Community Housing Capital Fund"
+  }
+}
