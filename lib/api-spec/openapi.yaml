@@ -13,6 +13,11 @@ paths:
       operationId: healthCheck
       responses:
         "200": { description: Healthy, content: { application/json: { schema: { $ref: "#/components/schemas/HealthStatus" } } } }
+  /portfolio:
+    get:
+      operationId: getPortfolio
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Portfolio" } } } }
   /templates:
     get:
       operationId: listTemplates
@@ -114,6 +119,43 @@ components:
       type: object
       properties: { status: { type: string } }
       required: [status]
+    VerdictShare:
+      type: object
+      required: [verdict, deals, tdc, tdcShare]
+      properties:
+        verdict: { type: string }
+        deals: { type: integer }
+        tdc: { type: number }
+        tdcShare: { type: number }
+    PortfolioBucket:
+      type: object
+      required: [bucket, deals, tdc, tdcShare, flagged, verdicts]
+      properties:
+        bucket: { type: string }
+        deals: { type: integer }
+        tdc: { type: number }
+        tdcShare: { type: number }
+        flagged: { type: boolean }
+        verdicts: { type: array, items: { $ref: "#/components/schemas/VerdictShare" } }
+    PortfolioDimension:
+      type: object
+      required: [key, label, buckets]
+      properties:
+        key: { type: string }
+        label: { type: string }
+        buckets: { type: array, items: { $ref: "#/components/schemas/PortfolioBucket" } }
+    Portfolio:
+      type: object
+      required: [dealsCounted, totalTdc, warnShare, verdicts, dimensions, notUnderwritten, passed, qcFailed]
+      properties:
+        dealsCounted: { type: integer }
+        totalTdc: { type: number }
+        warnShare: { type: number }
+        verdicts: { type: array, items: { $ref: "#/components/schemas/VerdictShare" } }
+        dimensions: { type: array, items: { $ref: "#/components/schemas/PortfolioDimension" } }
+        notUnderwritten: { type: integer }
+        passed: { type: integer }
+        qcFailed: { type: integer }
     Template:
       type: object
       required: [id, name, dealType, units]

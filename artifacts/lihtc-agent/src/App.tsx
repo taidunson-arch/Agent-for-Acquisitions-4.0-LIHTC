@@ -13,6 +13,7 @@ import { Shell } from "@/components/shell";
 import { Toaster } from "@/components/ui/toaster";
 import BuyBoxes from "@/pages/buy-boxes";
 import Compare from "@/pages/compare";
+import Concentration from "@/pages/concentration";
 import Dashboard from "@/pages/dashboard";
 import DealPage from "@/pages/deal";
 import Intake from "@/pages/intake";
@@ -97,6 +98,7 @@ function Workbench() {
               <Route path="/pipeline" component={Pipeline} />
               <Route path="/deals/:id" component={DealPage} />
               <Route path="/compare" component={Compare} />
+              <Route path="/concentration" component={Concentration} />
               <Route path="/buy-boxes" component={BuyBoxes} />
               <Route path="/intake" component={Intake} />
               <Route path="/committee" component={Committee} />

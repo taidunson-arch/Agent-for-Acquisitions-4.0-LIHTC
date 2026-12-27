@@ -13,6 +13,39 @@ export const HealthCheckResponse = zod.object({
 })
 
 
+export const GetPortfolioResponse = zod.object({
+  "dealsCounted": zod.int(),
+  "totalTdc": zod.number(),
+  "warnShare": zod.number(),
+  "verdicts": zod.array(zod.object({
+  "verdict": zod.string(),
+  "deals": zod.int(),
+  "tdc": zod.number(),
+  "tdcShare": zod.number()
+})),
+  "dimensions": zod.array(zod.object({
+  "key": zod.string(),
+  "label": zod.string(),
+  "buckets": zod.array(zod.object({
+  "bucket": zod.string(),
+  "deals": zod.int(),
+  "tdc": zod.number(),
+  "tdcShare": zod.number(),
+  "flagged": zod.boolean(),
+  "verdicts": zod.array(zod.object({
+  "verdict": zod.string(),
+  "deals": zod.int(),
+  "tdc": zod.number(),
+  "tdcShare": zod.number()
+}))
+}))
+})),
+  "notUnderwritten": zod.int(),
+  "passed": zod.int(),
+  "qcFailed": zod.int()
+})
+
+
 export const ListTemplatesResponseItem = zod.object({
   "id": zod.string(),
   "name": zod.string(),

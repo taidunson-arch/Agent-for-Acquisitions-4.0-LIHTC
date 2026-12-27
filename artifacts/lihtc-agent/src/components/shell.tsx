@@ -1,5 +1,5 @@
 import { useClerk, useUser } from "@clerk/react";
-import { Columns3, FolderInput, Landmark, LayoutGrid, ListFilter, Menu, ShieldCheck, Users } from "lucide-react";
+import { Columns3, FolderInput, Landmark, LayoutGrid, ListFilter, Menu, PieChart, ShieldCheck, Users } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { cn } from "@/lib/utils";
@@ -9,6 +9,7 @@ const NAV = [
   { href: "/", label: "Command", icon: LayoutGrid },
   { href: "/pipeline", label: "Pipeline", icon: ListFilter },
   { href: "/compare", label: "Compare", icon: Columns3 },
+  { href: "/concentration", label: "Concentration", icon: PieChart },
   { href: "/buy-boxes", label: "Buy Boxes", icon: ShieldCheck },
   { href: "/intake", label: "Deal package", icon: FolderInput },
   { href: "/committee", label: "Committee", icon: Landmark },

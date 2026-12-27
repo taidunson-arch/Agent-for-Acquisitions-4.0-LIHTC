@@ -11,7 +11,7 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { principal } from "../lib/access";
 import { extractSpec, reviewDeal } from "../lib/ai";
 import { approvalIsCurrent, committeeCase } from "../lib/committee";
-import { cleanSpec, SpecError, underwrite } from "../lib/engine";
+import { cleanSpec, rollup, SpecError, underwrite } from "../lib/engine";
 import { blankSpec, missingInputs, templates, templateSpec } from "../lib/spec";
 
 type Obj = Record<string, any>;
@@ -84,6 +84,31 @@ router.get("/deals", async (_req, res) => {
   const { firm, role } = principal(res);
   const rows = await db.select().from(dealsTable).where(eq(dealsTable.firm, firm)).orderBy(desc(dealsTable.updatedAt));
   res.json(rows.map(role === "viewer" ? summary : present));
+});
+
+/** Every underwritten deal the firm has not passed on, closed ones included. */
+router.get("/portfolio", async (_req, res) => {
+  const deals = await db.select().from(dealsTable).where(eq(dealsTable.firm, principal(res).firm));
+  const live = deals.filter((d) => d.stage !== "passed");
+  const underwritten = live.filter((d) => typeof (d.results as Obj | null)?.headline?.TDC_TOTAL === "number");
+  const rows = underwritten.map((d) => {
+    const { deal, parties } = d.spec as Obj;
+    const { headline } = d.results as Obj;
+    return {
+      tdc_total: headline.TDC_TOTAL,
+      verdict: headline.VERDICT,
+      state: String(deal?.deal_state ?? "").trim().toUpperCase(),
+      syndicator: parties?.syndicator,
+      construction_lender: parties?.construction_lender,
+      perm_lender: parties?.perm_lender,
+    };
+  });
+  res.json({
+    ...(await rollup(rows)),
+    notUnderwritten: live.length - underwritten.length,
+    passed: deals.length - live.length,
+    qcFailed: underwritten.filter((d) => (d.results as Obj).qc?.status === "FAIL").length,
+  });
 });
 
 router.post("/deals", async (req, res) => {

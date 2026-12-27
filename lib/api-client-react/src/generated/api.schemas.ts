@@ -9,6 +9,39 @@ export interface HealthStatus {
   status: string;
 }
 
+export interface VerdictShare {
+  verdict: string;
+  deals: number;
+  tdc: number;
+  tdcShare: number;
+}
+
+export interface PortfolioBucket {
+  bucket: string;
+  deals: number;
+  tdc: number;
+  tdcShare: number;
+  flagged: boolean;
+  verdicts: VerdictShare[];
+}
+
+export interface PortfolioDimension {
+  key: string;
+  label: string;
+  buckets: PortfolioBucket[];
+}
+
+export interface Portfolio {
+  dealsCounted: number;
+  totalTdc: number;
+  warnShare: number;
+  verdicts: VerdictShare[];
+  dimensions: PortfolioDimension[];
+  notUnderwritten: number;
+  passed: number;
+  qcFailed: number;
+}
+
 export interface Template {
   id: string;
   name: string;

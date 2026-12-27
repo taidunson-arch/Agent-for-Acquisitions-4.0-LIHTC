@@ -48,6 +48,17 @@ export function cleanSpec(value: unknown, depth = 0): unknown {
   return value;
 }
 
+/** Concentration shares, computed by the skill's roll-up script. */
+export async function rollup(rows: Record<string, unknown>[]) {
+  const run = exec("python3", [path.join(LIHTC_DIR, "rollup.py")], {
+    env: { PATH: process.env.PATH, PYTHONPATH: process.env.PYTHONPATH, PYTHONUSERBASE: process.env.PYTHONUSERBASE, LANG: "C.UTF-8" },
+    timeout: 30_000,
+    maxBuffer: 20 * 1024 * 1024,
+  });
+  run.child.stdin!.end(JSON.stringify(rows));
+  return JSON.parse((await run).stdout) as Record<string, unknown>;
+}
+
 export function underwrite(spec: Record<string, unknown>) {
   return slot(async () => {
     const dir = await mkdtemp(path.join(tmpdir(), "lihtc-"));

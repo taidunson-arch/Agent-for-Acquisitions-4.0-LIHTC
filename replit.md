@@ -26,6 +26,10 @@ LIHTC mirror of the market-rate Agent for Acquisitions 4.0 (GitHub: taidunson-ar
 - A workbook that fails verifier QC is never exported. Compliance FAILs are deal findings, not QC failures.
 - Spec strings have a leading "=" stripped to prevent spreadsheet formula injection.
 
+## Portfolio concentration
+
+`GET /api/portfolio` applies the skill's `portfolio_rollup.concentration()` (via `lihtc/rollup.py`) to stored results of the firm's underwritten, non-Passed deals. Viewers have no access.
+
 ## Team access and committee
 
 - Invitation only. `ACQ_FIRST_ADMIN_EMAIL_SHA256` (SHA-256 of the lowercase email) activates the first admin; after that use the Team page, or `node artifacts/api-server/assign-member.mjs <email> <role>`.
@@ -34,4 +38,4 @@ LIHTC mirror of the market-rate Agent for Acquisitions 4.0 (GitHub: taidunson-ar
 
 ## Not yet ported from 4.0
 
-Markets, strategy, portfolio risk, learning, execution/operations, IC slide deck and films.
+Markets, strategy, learning, execution/operations, IC slide deck and films.

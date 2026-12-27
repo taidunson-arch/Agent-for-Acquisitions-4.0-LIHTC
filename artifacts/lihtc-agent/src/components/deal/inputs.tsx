@@ -23,6 +23,9 @@ const GROUPS: [string, Field[]][] = [
     ["debt.grants", "Grants", "money"], ["debt.gp_equity", "GP equity", "money"],
     ["construction.rate", "Construction rate, %", "pct"], ["construction.construction_months", "Construction months", "int"], ["construction.term_months", "Loan term, months", "int"],
   ]],
+  ["Counterparties", [
+    ["parties.syndicator", "Syndicator", "text"], ["parties.construction_lender", "Construction lender", "text"], ["parties.perm_lender", "Permanent lender", "text"],
+  ]],
   ["Operations (Year 1)", [
     ["operations.vacancy_pct", "Vacancy, %", "pct"], ["operations.other_income_y1", "Other income", "money"],
     ["operations.replacement_reserve_per_unit", "Reserve per unit", "money"],
