@@ -44,6 +44,10 @@ app.use("/api", router);
 
 app.use(
   (err: unknown, req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    if (err && typeof err === "object" && "type" in err && err.type === "entity.too.large") {
+      res.status(413).json({ error: "Request body exceeds the 8 MiB limit." });
+      return;
+    }
     if (err instanceof SpecError) {
       res.status(422).json({ error: err.message });
       return;

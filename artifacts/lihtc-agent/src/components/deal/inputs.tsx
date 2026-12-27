@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Btn, Section } from "@/components/ui-kit";
 import type { Any } from "@/lib/deal";
 import { OPTION_LABEL, TYPE_LABEL } from "@/lib/fmt";
 
-type Kind = "text" | "money" | "int" | "pct" | "bool" | string[];
+type Kind = "date" | "text" | "money" | "int" | "pct" | "bool" | string[];
 type Field = [path: string, label: string, kind: Kind];
 
 const GROUPS: [string, Field[]][] = [
@@ -12,6 +12,12 @@ const GROUPS: [string, Field[]][] = [
     ["deal.deal_type", "Deal type", Object.keys(TYPE_LABEL)], ["deal.total_units", "Total units", "int"],
     ["deal.setaside_election", "Set-aside", ["40_60", "20_50", "average_income"]], ["deal.obbba_status", "OBBBA status", ["post_obbba", "pre_obbba", "n_a"]],
     ["deal.qct_dda", "In a QCT / DDA", "bool"], ["deal.pis_year", "Placed-in-service year", "int"],
+  ]],
+  ["Assumption dates", [
+    ["assumption_vintage.date", "Assumptions date", "date"],
+    ["assumption_vintage.ami_effective_date", "Rent limits effective date", "date"],
+    ["assumption_vintage.ua_effective_date", "Utility allowance effective date", "date"],
+    ["assumption_vintage.qap_year", "QAP year", "int"],
   ]],
   ["Credit and bonds", [
     ["credit.credit_pricing", "Credit pricing, $ per credit", "money"], ["credit.applicable_pct", "Applicable %", "pct"],
@@ -51,7 +57,7 @@ function set(o: Any, path: string, value: unknown): Any {
 }
 
 function Input({ kind, value, onChange, label }: { kind: Kind; value: unknown; onChange: (v: unknown) => void; label: string }) {
-  const shown = value == null ? "" : kind === "pct" ? String(+(Number(value) * 100).toFixed(6)) : String(value);
+  const shown = value == null ? "" : typeof value === "string" ? value : kind === "pct" ? String(+(Number(value) * 100).toFixed(6)) : String(value);
   const [text, setText] = useState<string | null>(null);
   if (kind === "bool") return <input type="checkbox" aria-label={label} checked={!!value} onChange={(e) => onChange(e.target.checked)} />;
   if (Array.isArray(kind))
@@ -61,34 +67,46 @@ function Input({ kind, value, onChange, label }: { kind: Kind; value: unknown; o
         {kind.map((o) => <option key={o} value={o}>{OPTION_LABEL[o] ?? o.replaceAll("_", " ")}</option>)}
       </select>
     );
+  if (kind === "date") return <input className="field" type="date" min="1900-01-01" aria-label={label} value={shown} onChange={(e) => onChange(e.target.value || undefined)} />;
   if (kind === "text") return <input className="field min-w-24" aria-label={label} value={shown} onChange={(e) => onChange(e.target.value)} />;
   return (
-    <input className="field num min-w-20" inputMode="decimal" aria-label={label} value={text ?? shown} onBlur={() => setText(null)}
+    <input aria-invalid={typeof value === "string"} className="field num min-w-20 aria-invalid:border-signal" inputMode="decimal" aria-label={label} value={text ?? shown} onBlur={() => setText(null)}
       onChange={(e) => {
         setText(e.target.value);
         const raw = e.target.value.replace(/[$,%\s]/g, "");
         const n = Number(raw);
         if (raw === "") onChange(undefined);
         else if (Number.isFinite(n)) onChange(kind === "pct" ? n / 100 : n);
+        else onChange(e.target.value);
       }} />
   );
 }
 
-export function Inputs({ spec, saving, onSave }: { spec: Any; saving: boolean; onSave: (spec: Any) => void }) {
+export function Inputs({ spec, saving, onSave, dirty, onDirty }: { dirty: boolean; onDirty: (dirty: boolean) => void; spec: Any; saving: boolean; onSave: (spec: Any) => void }) {
   const [draft, setDraft] = useState<Any>(spec);
   const [json, setJson] = useState<string | null>(null);
   const [jsonError, setJsonError] = useState("");
+  useEffect(() => {
+    if (!dirty) {
+      setDraft(spec);
+      setJson(null);
+      setJsonError("");
+    }
+  }, [dirty, spec]);
   const save = () => {
     if (json === null) return onSave(draft);
     try {
-      onSave(JSON.parse(json));
+      const parsed = JSON.parse(json);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return setJsonError("The deal file must be a JSON object.");
+      setJsonError("");
+      onSave(parsed);
     } catch {
       setJsonError("That is not valid JSON.");
     }
   };
   const button = <Btn disabled={saving} onClick={save}>{saving ? "Underwriting…" : "Save and underwrite"}</Btn>;
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" onChangeCapture={() => onDirty(true)}>
       <div className="flex justify-between gap-3 flex-wrap items-center">
         <p className="text-sm text-muted-foreground">Percent fields are entered as percents. Blank optional fields use the model's documented defaults.</p>
         {button}
@@ -105,8 +123,9 @@ export function Inputs({ spec, saving, onSave }: { spec: Any; saving: boolean; o
         </Section>
       ))}
       {json === null && TABLES.map(([path, title, columns, blank]) => {
-        const rows: Any[] = get(draft, path) ?? [];
-        const write = (next: Any[]) => setDraft((d) => set(d, path, next));
+        const items = get(draft, path);
+        const rows: Any[] = Array.isArray(items) ? items : [];
+        const write = (next: Any[]) => { onDirty(true); setDraft((d) => set(d, path, next)); };
         return (
           <Section key={path} title={title} action={<Btn variant="line" onClick={() => write([...rows, { ...blank }])}>Add row</Btn>}>
             <div className="overflow-auto">
@@ -117,7 +136,7 @@ export function Inputs({ spec, saving, onSave }: { spec: Any; saving: boolean; o
                     // Keyed by length so inputs reset cleanly after a removal.
                     <tr key={`${rows.length}-${i}`}>
                       {columns.map(([key, label, kind]) => (
-                        <td key={key}><Input label={label} kind={kind} value={row[key]} onChange={(v) => write(rows.map((r, j) => (j === i ? set(r, key, v) : r)))} /></td>
+                        <td key={key}><Input label={label} kind={kind} value={row?.[key]} onChange={(v) => write(rows.map((r, j) => (j === i ? set(r ?? {}, key, v) : r)))} /></td>
                       ))}
                       <td><button className="underline" onClick={() => write(rows.filter((_, j) => j !== i))}>Remove</button></td>
                     </tr>
@@ -130,7 +149,7 @@ export function Inputs({ spec, saving, onSave }: { spec: Any; saving: boolean; o
       })}
       <Section title="Every assumption" kicker="Fees, growth, scenarios, sources, notes">
         <div className="p-4">
-          <Btn variant="line" onClick={() => { setDraft(draft); setJsonError(""); setJson(json === null ? JSON.stringify(draft, null, 2) : null); }}>
+          <Btn variant="line" onClick={() => { if (json !== null && json !== JSON.stringify(draft, null, 2) && !confirm("Discard the changes in the deal file?")) return; setJsonError(""); setJson(json === null ? JSON.stringify(draft, null, 2) : null); }}>
             {json === null ? "Edit full deal file" : "Back to form (discard file edits)"}
           </Btn>
           {json !== null && <textarea className="field num mt-3 h-[520px]" aria-label="Deal file" value={json} onChange={(e) => setJson(e.target.value)} />}

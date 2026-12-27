@@ -257,3 +257,78 @@ describe("closed-deal locking", () => {
     await expect(409, "admin", "DELETE", `/deals/${open.id}`);
   });
 });
+
+describe('underwriting input integrity', () => {
+  before(async () => { await get("/access", "first"); await setRole("analyst", "analyst"); });
+  test('107 rows preserve Millrace costs, long notes and workbook warnings', async () => {
+    const original = await expect(201, 'analyst', 'POST', '/deals', {templateId:'millrace-9pct-nc'});
+    const {spec} = original;
+    const hard = spec.budget.find(b => b.amount === 9170000);
+    spec.budget = spec.budget.filter(b => b !== hard);
+    for (let i=0;i<90;i++) spec.budget.push({...hard, name:`Trade ${i+1}`, amount:i===89 ? hard.amount - 89 * 101890 : 101890});
+    spec.notes.push('a'.repeat(5000), '  ==1+2');
+    spec.debt.soft_sources[0].mandatory = true;
+    spec.debt.soft_sources[0].annual_payment = 0;
+    const deal = await expect(201,'analyst','POST','/deals',{spec});
+    const stored = await get(`/deals/${deal.id}`);
+    assert.equal(stored.spec.budget.length,107);
+    assert.equal(stored.spec.budget.reduce((s,b)=>s+b.amount,0),14449500);
+    assert.equal(stored.results.headline.TDC_TOTAL, original.results.headline.TDC_TOTAL);
+    assert.equal(stored.results.qc.status,'PASS');
+    assert.equal(stored.spec.notes.at(-2).length,5000);
+    assert.equal(stored.spec.notes.at(-1),'1+2');
+    assert.match(stored.inputWarnings.join(' '),/mandatory-pay/);
+  });
+  test('draft gaps and unused keys stay visible; counterparty names are recognized', async () => {
+    const deal = await expect(201,'analyst','POST','/deals',{spec:{operations:{vacancy:0.25},credit:{price_per_credit:0.8},parties:{syndicator:'Example'},budget:[{amunt:5}]}});
+    assert.equal(deal.results,null);
+    assert.equal(deal.inputWarnings.length,3);
+    assert.match(deal.inputWarnings.join(' '),/operations.vacancy/);
+    assert.match(deal.inputWarnings.join(' '),/budget\[0\].amunt/);
+    for (const key of ['Assumptions date','Rent limits effective date','Utility allowance effective date','QAP year','Placed-in-service year']) assert.ok(deal.missing.includes(key));
+    await expect(422,'analyst','POST',`/deals/${deal.id}/underwrite`);
+  });
+  test('invalid types, dates and excessive sizes are refused by path before writing', async () => {
+    const deal = await expect(201,'analyst','POST','/deals',{name:'Safe draft'});
+    for (const [spec,field] of [
+      [{assumption_vintage:{date:'08/15/2026'}},'assumption_vintage.date'],
+      [{assumption_vintage:{ami_effective_date:'2026-02-29'}},'assumption_vintage.ami_effective_date'],
+      [{assumption_vintage:{ua_effective_date:'invalid'}},'assumption_vintage.ua_effective_date'],
+      [{operations:{vacancy_pct:'5%'}},'operations.vacancy_pct'],
+      [{budget:[{amount:'1'}]},'budget[0].amount'], [{unit_mix:[null]},'unit_mix[0]'],
+      [{budget:Array(501).fill({})},'budget: maximum list length is 500'],
+      [{notes:['a'.repeat(10001)]},'notes[0]: maximum length is 10000'],
+      [{notes:Array(21).fill('a'.repeat(10000))},'200000'],
+      [{deep:[[[[[[[[0]]]]]]]]},'depth is 8'],
+      [{fields:Object.fromEntries(Array.from({length:121},(_,i)=>[i,i]))},'120 fields'],
+    ]) {
+      const failure = await expect(422,'analyst','PATCH',`/deals/${deal.id}`,{spec});
+      assert.ok(failure.error.includes(field),failure.error);
+    }
+    assert.deepEqual(await get(`/deals/${deal.id}`),deal);
+  });
+});
+
+test('intake keeps a repairable draft when individual extracted fields are invalid', async () => {
+  await get('/access','first');
+  await setRole('analyst','analyst');
+  globalThis.testExtraction = { spec: {
+    verdict_override: 777, verdict_override_reason: {},
+    deal:{deal_name:'Example', qct_dda:'yes'},
+    assumption_vintage:{date:'April 1, 2026',ua_effective_date:null,ami_effective_date:'2026-02-03'},
+    operations:{vacancy_pct:'6.5%',vacancy:0.4},
+    budget:[{amount:100,name:'Good'}, {amount:'??',name:'Keep this line'}],
+  }};
+  try {
+    const draft = await expect(200,'analyst','POST','/intake',{documents:[{fileName:'example.txt',text:'Example'}]});
+    assert.deepEqual(draft.spec.budget,[{amount:100,name:'Good'},{name:'Keep this line'}]);
+    assert.deepEqual(draft.spec.assumption_vintage,{ami_effective_date:'2026-02-03'});
+    assert.equal(draft.spec.verdict_override,undefined);
+    for (const field of ['Assumptions date','Utility allowance effective date','budget[1].amount']) assert.ok(draft.missing.includes(field));
+    for (const value of ['April 1, 2026','null','6.5%','yes','operations.vacancy','budget[1].amount']) assert.ok(draft.warnings.join(' ').includes(value));
+    draft.spec.credit.applicable_pct = null;
+    const saved = await expect(201,'analyst','POST','/deals',{spec:draft.spec});
+    assert.equal(saved.results,null);
+    assert.equal(saved.spec.credit.applicable_pct,undefined);
+  } finally { delete globalThis.testExtraction; }
+});

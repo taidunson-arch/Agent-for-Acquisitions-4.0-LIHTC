@@ -36,17 +36,19 @@ shows a SOURCED/UNSOURCED status per assumption so the analyst can see what was 
 | deal_name, sponsor, address | str | "Deal" / "" / "" | title, filename, and 01 header |
 | deal_state | str | "" | display only |
 | deal_type | str | required | see validation table |
-| pis_year, pis_month | int | current year / 6 | placed-in-service; drives `FIRST_YEAR_PRORATION` |
+| pis_year, pis_month | int | required year / 1 | placed-in-service; drives `FIRST_YEAR_PRORATION` |
 | total_units | int | required | |
 | lihtc_units | int | sum of `unit_mix[].lihtc` rows | set explicitly if you want it to disagree — `LIHTC_UNIT_CHECK` will then FAIL, which is the point (a deliberate identity check) |
 | setaside_election | str | "40_60" | `40_60` / `20_50` / `average_income` — irrevocable at 8609 in reality. Some states impose a stricter average-income safe harbor than the federal 60% ceiling (e.g. Arizona ADOH at 58%); the SA_* constants model the federal test, so check the state QAP separately on an average-income deal |
 | obbba_status | str | "post_obbba" (4%) / "n_a" (9%) | pre/post the OBBBA bond-issuance date for the 25%/50% test |
 | state_safe_harbor_floor | num | 0 | a state floor above the federal bond-test threshold, if any |
 | qct_dda | bool | false | drives the default 1.30 basis boost |
-| build_date | str (ISO date) | today | vintage-age clock |
+| build_date | str (YYYY-MM-DD) | set by app; required for standalone builds | vintage-age clock |
 | analyst | str | "" | 01 header, 18 vintage stamp |
 
 ### `assumption_vintage`
+`date`, `ami_effective_date` and `ua_effective_date` must be valid calendar dates in YYYY-MM-DD format. `qap_year` and `deal.pis_year` are four-digit integers. All five are required to underwrite. When extracting, omit missing values rather than guessing; a draft may be incomplete.
+
 `label`, `date`, `ami_effective_date`, `ua_effective_date`, `qap_year`, and `sources{}` — free-text source
 strings keyed by assumption category (`applicable_pct, boost, tbl, credit_pricing, state_credit, perm_rate,
 perm_loan, construction_loan, vacancy, other_income, opex, reserves, rent_growth, opex_growth, qap_caps,

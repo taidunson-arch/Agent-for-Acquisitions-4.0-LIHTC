@@ -1,3 +1,4 @@
+import { hasExpenses } from "./validation";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { LIHTC_DIR } from "./engine";
@@ -46,6 +47,14 @@ export function missingInputs(spec: Obj): string[] {
   const positive = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
   const mix: Obj[] = Array.isArray(spec.unit_mix) ? spec.unit_mix : [];
   const budget: Obj[] = Array.isArray(spec.budget) ? spec.budget : [];
+  need(spec.deal?.deal_type, "Deal type");
+  need(spec.deal?.pis_year, "Placed-in-service year");
+  need(spec.assumption_vintage?.qap_year, "QAP year");
+  need(spec.assumption_vintage?.date, "Assumptions date");
+  need(spec.assumption_vintage?.ami_effective_date, "Rent limits effective date");
+  need(spec.assumption_vintage?.ua_effective_date, "Utility allowance effective date");
+  budget.forEach((row,i) => need(row?.amount != null, `budget[${i}].amount`));
+  if (Array.isArray(spec.debt?.soft_sources)) spec.debt.soft_sources.forEach((row: Obj,i: number) => need(row?.amount != null, `debt.soft_sources[${i}].amount`));
   need(positive(spec.deal?.total_units), "Total units");
   need(mix.length && mix.every((u) => positive(u?.units) && positive(u?.sf) && positive(u?.gross_rent)), "Unit mix with units, square feet and rent on every row");
   need(mix.length <= 20, "Unit mix of 20 rows or fewer");
@@ -56,8 +65,8 @@ export function missingInputs(spec: Obj): string[] {
   need(spec.debt?.perm?.sizing_mode !== "upstream" || positive(spec.debt?.perm?.loan_amount), "Permanent loan amount");
   need((spec.debt?.soft_sources?.length ?? 0) <= 4, "Four or fewer soft sources");
   need(positive(spec.credit?.credit_pricing), "Credit pricing");
-  need(Object.values(spec.operations?.opex ?? {}).some(positive), "Operating expenses");
+  need(hasExpenses(spec), "Operating expenses");
   need(positive(spec.operations?.replacement_reserve_per_unit), "Replacement reserve per unit");
-  if (String(spec.deal?.deal_type).startsWith("4_")) need(positive(spec.bond?.proceeds), "Tax-exempt bond proceeds");
+  if (String(spec.deal?.deal_type).startsWith("4_")) need(positive(spec.bond?.proceeds ?? spec.debt?.bond_proceeds), "Tax-exempt bond proceeds");
   return missing;
 }

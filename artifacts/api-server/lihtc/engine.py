@@ -118,6 +118,7 @@ def main(spec_path, out):
 
     print(json.dumps({
         "ok": True,
+        "warnings": json.loads(built.stdout.strip().splitlines()[-1])["warnings"],
         "headline": headline,
         "qc": {"status": report.get("status"),
                "problems": [c for c in report.get("checks", []) if c.get("status") != "PASS"]},

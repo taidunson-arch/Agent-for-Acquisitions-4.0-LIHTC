@@ -35,16 +35,27 @@ async function slot<T>(work: () => Promise<T>): Promise<T> {
  * Every string lands in a spreadsheet cell. A leading "=" would be executed as
  * a formula during recalculation, so it is stripped before the builder sees it.
  */
-export function cleanSpec(value: unknown, depth = 0): unknown {
-  if (depth > 8) return null;
-  if (typeof value === "string") return value.replace(/^[\s=]+/, "").slice(0, 2000);
-  if (Array.isArray(value)) return value.slice(0, 80).map((v) => cleanSpec(v, depth + 1));
-  if (value && typeof value === "object")
-    return Object.fromEntries(
-      Object.entries(value)
-        .slice(0, 120)
-        .map(([k, v]) => [k, cleanSpec(v, depth + 1)]),
-    );
+export function cleanSpec(value: unknown, depth = 0, field = "spec"): unknown {
+  const fail = (message: string): never => { throw new SpecError([`${field}: ${message}.`]); };
+  if (depth > 8) fail("maximum nesting depth is 8");
+  if (typeof value === "string") {
+    const limit = field === "spec.deal.deal_name" ? 160 : 10_000;
+    if (value.length > limit) fail(`maximum length is ${limit} characters`);
+    if (/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(value)) fail("unsupported control character");
+    return value.replace(/^\s*=[\s=]*/, "");
+  }
+  if (Array.isArray(value)) {
+    if (value.length > 500) fail("maximum list length is 500");
+    return value.map((v,i) => cleanSpec(v, depth + 1, `${field}[${i}]`));
+  }
+  if (value && typeof value === "object") {
+    const entries = Object.entries(value);
+    if (entries.length > 120) fail("maximum of 120 fields per object");
+    return Object.fromEntries(entries.map(([k,v]) => {
+      if (k.length > 160 || k.includes("\0")) fail("field names must be at most 160 characters without null bytes");
+      return [k, cleanSpec(v, depth + 1, `${field}.${k}`)];
+    }));
+  }
   return value;
 }
 

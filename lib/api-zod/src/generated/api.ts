@@ -70,6 +70,8 @@ export const ListDealsResponseItem = zod.object({
   "buyBoxId": zod.string().nullish(),
   "spec": zod.record(zod.string(), zod.unknown()),
   "results": zod.record(zod.string(), zod.unknown()).nullish(),
+  "inputWarnings": zod.array(zod.string()).optional(),
+  "missing": zod.array(zod.string()).optional(),
   "checklist": zod.array(zod.object({
   "id": zod.string().max(listDealsResponseChecklistItemIdMax),
   "title": zod.string().max(listDealsResponseChecklistItemTitleMax),
@@ -107,6 +109,8 @@ export const CreateDealResponse = zod.object({
   "buyBoxId": zod.string().nullish(),
   "spec": zod.record(zod.string(), zod.unknown()),
   "results": zod.record(zod.string(), zod.unknown()).nullish(),
+  "inputWarnings": zod.array(zod.string()).optional(),
+  "missing": zod.array(zod.string()).optional(),
   "checklist": zod.array(zod.object({
   "id": zod.string().max(createDealResponseChecklistItemIdMax),
   "title": zod.string().max(createDealResponseChecklistItemTitleMax),
@@ -137,6 +141,8 @@ export const GetDealResponse = zod.object({
   "buyBoxId": zod.string().nullish(),
   "spec": zod.record(zod.string(), zod.unknown()),
   "results": zod.record(zod.string(), zod.unknown()).nullish(),
+  "inputWarnings": zod.array(zod.string()).optional(),
+  "missing": zod.array(zod.string()).optional(),
   "checklist": zod.array(zod.object({
   "id": zod.string().max(getDealResponseChecklistItemIdMax),
   "title": zod.string().max(getDealResponseChecklistItemTitleMax),
@@ -189,6 +195,8 @@ export const UpdateDealResponse = zod.object({
   "buyBoxId": zod.string().nullish(),
   "spec": zod.record(zod.string(), zod.unknown()),
   "results": zod.record(zod.string(), zod.unknown()).nullish(),
+  "inputWarnings": zod.array(zod.string()).optional(),
+  "missing": zod.array(zod.string()).optional(),
   "checklist": zod.array(zod.object({
   "id": zod.string().max(updateDealResponseChecklistItemIdMax),
   "title": zod.string().max(updateDealResponseChecklistItemTitleMax),
@@ -226,6 +234,8 @@ export const UnderwriteDealResponse = zod.object({
   "buyBoxId": zod.string().nullish(),
   "spec": zod.record(zod.string(), zod.unknown()),
   "results": zod.record(zod.string(), zod.unknown()).nullish(),
+  "inputWarnings": zod.array(zod.string()).optional(),
+  "missing": zod.array(zod.string()).optional(),
   "checklist": zod.array(zod.object({
   "id": zod.string().max(underwriteDealResponseChecklistItemIdMax),
   "title": zod.string().max(underwriteDealResponseChecklistItemTitleMax),
@@ -256,6 +266,8 @@ export const ReviewDealResponse = zod.object({
   "buyBoxId": zod.string().nullish(),
   "spec": zod.record(zod.string(), zod.unknown()),
   "results": zod.record(zod.string(), zod.unknown()).nullish(),
+  "inputWarnings": zod.array(zod.string()).optional(),
+  "missing": zod.array(zod.string()).optional(),
   "checklist": zod.array(zod.object({
   "id": zod.string().max(reviewDealResponseChecklistItemIdMax),
   "title": zod.string().max(reviewDealResponseChecklistItemTitleMax),

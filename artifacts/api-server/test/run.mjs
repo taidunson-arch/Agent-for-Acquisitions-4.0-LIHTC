@@ -54,10 +54,10 @@ try {
     bundle: true,
     logLevel: "warning",
     external: ["pg-native"],
-    alias: { "@clerk/express": here("clerk-stub.mjs") },
+    alias: { openai: here("openai-stub.mjs"), "@clerk/express": here("clerk-stub.mjs") },
     banner: { js: "import { createRequire as __cr } from 'node:module'; globalThis.require = __cr(import.meta.url);" },
   });
-  step("node", ["--test", "--test-reporter=spec", "test/access.test.mjs"]);
+  step("node", ["--test", "--test-reporter=spec", ...process.argv.slice(2), "test/access.test.mjs"]);
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;

@@ -182,6 +182,8 @@ components:
         buyBoxId: { type: ["string", "null"] }
         spec: { type: object, additionalProperties: true }
         results: { type: ["object", "null"], additionalProperties: true }
+        inputWarnings: { type: array, items: { type: string } }
+        missing: { type: array, items: { type: string } }
         checklist: { type: array, items: { $ref: "#/components/schemas/ChecklistItem" } }
         review: { type: ["string", "null"] }
         updatedAt: { type: string }

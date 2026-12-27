@@ -1,3 +1,4 @@
+import { inspectInputs, intakeInputs, omitNullFields } from "../lib/validation";
 import { randomUUID } from "node:crypto";
 import {
   CreateBuyBoxBody,
@@ -37,6 +38,8 @@ const present = (d: DealRow) => ({
   stage: d.stage,
   buyBoxId: d.buyBoxId,
   spec: d.spec,
+  missing: missingInputs(d.spec),
+  inputWarnings: [...inspectInputs(d.spec), ...((d.results as Obj | null)?.warnings ?? [])],
   results: d.results,
   checklist: d.checklist,
   review: d.review,
@@ -54,6 +57,7 @@ const summary = (d: DealRow) => {
   const spec = d.spec as Obj;
   return {
     ...present(d),
+    missing: undefined, inputWarnings: undefined,
     spec: { deal: { deal_type: spec.deal?.deal_type, total_units: spec.deal?.total_units } },
     results: d.results && { headline: (d.results as Obj).headline },
     checklist: [],
@@ -68,9 +72,10 @@ async function find(req: Request, res: Response) {
 
 /** Cleans a spec and, when the required inputs are present, underwrites it. */
 async function prepare(input: Obj) {
-  const spec = cleanSpec(input) as Obj;
-  if (JSON.stringify(spec).length > 200_000) throw new SpecError(["The deal inputs are too large."]);
+  const spec = omitNullFields(cleanSpec(input) as Obj) as Obj;
+  inspectInputs(spec, true);
   spec.deal = { ...(spec.deal ?? {}), build_date: today() };
+  if (JSON.stringify(spec).length > 200_000) throw new SpecError(["spec: maximum length is 200000 JSON characters."]);
   if (missingInputs(spec).length) return { spec, results: null };
   const { results } = await underwrite(spec);
   return { spec, results };
@@ -83,7 +88,7 @@ router.get("/templates", (_req, res) => {
 router.get("/deals", async (_req, res) => {
   const { firm, role } = principal(res);
   const rows = await db.select().from(dealsTable).where(eq(dealsTable.firm, firm)).orderBy(desc(dealsTable.updatedAt));
-  res.json(rows.map(role === "viewer" ? summary : present));
+  res.json(rows.map(d => role === "viewer" ? summary(d) : present(d)));
 });
 
 /** Every underwritten deal the firm has not passed on, closed ones included. */
@@ -123,6 +128,7 @@ router.post("/deals", async (req, res) => {
     res.status(400).json({ error: "Unknown sample deal." });
     return;
   }
+  if (name && base.deal !== undefined) inspectInputs({ deal: base.deal }, true);
   if (name) base.deal = { ...base.deal, deal_name: name };
   const { spec, results } = await prepare(base);
   const [row] = await db
@@ -243,7 +249,8 @@ router.get("/deals/:id/workbook", async (req, res) => {
     res.status(409).json({ error: "Underwrite the deal before exporting." });
     return;
   }
-  const { results, workbook } = await underwrite(deal.spec);
+  inspectInputs(deal.spec, true);
+  const { results, workbook } = await underwrite(omitNullFields(deal.spec));
   // The skill's rule: a workbook that fails quality control is never delivered.
   if ((results.qc as Obj).status === "FAIL") {
     res.status(409).json({ error: "The workbook failed quality control and cannot be delivered." });
@@ -282,14 +289,14 @@ router.post("/intake", async (req, res) => {
   }
   const extracted = await extractSpec(body.data.documents);
   const spec = blankSpec("New deal") as Obj;
-  for (const [key, value] of Object.entries(cleanSpec(extracted.spec) as Obj)) {
-    if (key === "verdict_override" || key === "verdict_override_reason") continue;
+  const { inputs, warnings } = intakeInputs(extracted.spec);
+  for (const [key, value] of Object.entries(inputs)) {
     if (value && typeof value === "object" && !Array.isArray(value)) {
       spec[key] = { ...spec[key], ...value };
       if (key === "debt") spec.debt.perm = { ...blankSpec("").debt.perm, ...(value as Obj).perm };
     } else spec[key] = value;
   }
-  res.json({ spec, missing: missingInputs(spec), warnings: extracted.warnings });
+  res.json({ spec, missing: missingInputs(spec), warnings: [...extracted.warnings, ...warnings, ...inspectInputs(spec, true)] });
 });
 
 router.get("/buy-boxes", async (_req, res) => {

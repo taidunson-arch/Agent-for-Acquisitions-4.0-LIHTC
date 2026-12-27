@@ -18,6 +18,8 @@ export interface Deal {
   spec: DealSpec;
   /** @nullable */
   results?: DealResults;
+  inputWarnings?: string[];
+  missing?: string[];
   checklist: ChecklistItem[];
   /** @nullable */
   review?: string | null;

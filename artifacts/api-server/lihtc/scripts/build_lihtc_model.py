@@ -225,14 +225,14 @@ def get(d, path, default=None):
 
 
 def parse_date(s):
-    if isinstance(s, (_dt.date, _dt.datetime)):
-        return s if isinstance(s, _dt.date) else s.date()
-    if not s:
-        return _dt.date.today()
-    try:
-        return _dt.date.fromisoformat(str(s)[:10])
-    except Exception:
-        return _dt.date.today()
+    if isinstance(s, _dt.datetime):
+        return s.date()
+    if isinstance(s, _dt.date):
+        return s
+    parsed = _dt.date.fromisoformat(str(s))
+    if parsed.isoformat() != s or parsed.year < 1900:
+        raise ValueError('Expected YYYY-MM-DD from 1900 onward')
+    return parsed
 
 
 # ---------------------------------------------------------------------------
@@ -466,7 +466,7 @@ class ModelBuilder:
         add("Deal type", "DEAL_TYPE", self.deal_type, "text", "9_pct_NC / 9_pct_acq_rehab / 4_pct_bond_NC / 4_pct_bond_acq_rehab", dv_deal)
         add("Is 4% bond deal (1/0)", "IS_4PCT", '=IF(LEFT(DEAL_TYPE,1)="4",1,0)', "flag", derived=True)
         add("Is acquisition / rehab (1/0)", "IS_ACQ_REHAB", '=IF(ISNUMBER(SEARCH("acq_rehab",DEAL_TYPE)),1,0)', "flag", derived=True)
-        add("Placed-in-service year", "PIS_YEAR", int(d.get("pis_year", _dt.date.today().year + 2)), "year")
+        add("Placed-in-service year", "PIS_YEAR", int(d["pis_year"]), "year")
         add("Placed-in-service month (1-12)", "PIS_MONTH", int(d.get("pis_month", 1) or 1), "int", "Drives the §42(f)(2) first-year proration default")
         add("Total residential units", "TOTAL_UNITS", int(d.get("total_units", 0) or 0), "int", "Must equal the 03 rent-roll total (UNIT_CHECK = 0)")
         lihtc_units = d.get("lihtc_units")
@@ -496,7 +496,7 @@ class ModelBuilder:
         add("Analyst", "ANALYST", d.get("analyst", ""), "text")
         add("AMI / MTSP rent limits effective date", "AMI_EFF_DATE", parse_date(av.get("ami_effective_date")), "date", "HUD MTSP limits — cite the table year")
         add("Utility allowance effective date", "UA_EFF_DATE", parse_date(av.get("ua_effective_date")), "date", "PHA schedule / HUD USM / engineering model")
-        add("QAP year applied", "QAP_YEAR", int(av.get("qap_year", _dt.date.today().year)), "year")
+        add("QAP year applied", "QAP_YEAR", int(av["qap_year"]), "year")
         add("Vintage age WARN threshold", "VINTAGE_MAX_DAYS", int(hu.get("vintage_max_days", 90)), "int")
         add("AMI limits age WARN threshold", "AMI_MAX_AGE_DAYS", int(hu.get("ami_max_age_days", 400)), "int")
         add("Utility allowance age WARN threshold", "UA_MAX_AGE_DAYS", int(hu.get("ua_max_age_days", 400)), "int")
@@ -2558,6 +2558,16 @@ class ModelBuilder:
 def validate_spec(spec):
     errors, warnings = [], []
     d = spec.get("deal") or {}
+    for field in ('assumption_vintage.date', 'assumption_vintage.ami_effective_date',
+                  'assumption_vintage.ua_effective_date', 'deal.build_date'):
+        try:
+            parse_date(get(spec, field))
+        except ValueError:
+            errors.append(f'{field} requires a valid YYYY-MM-DD date from 1900 onward')
+    for field in ('assumption_vintage.qap_year', 'deal.pis_year'):
+        year = get(spec, field)
+        if not isinstance(year, int) or not 1900 <= year <= 9999:
+            errors.append(f'{field} requires a four-digit year from 1900 onward')
     if d.get("deal_type") not in DEAL_TYPES:
         errors.append(f"deal.deal_type must be one of {DEAL_TYPES}")
     if int(d.get("total_units", 0) or 0) <= 0:

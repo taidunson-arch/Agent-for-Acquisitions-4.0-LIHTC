@@ -3,7 +3,7 @@ import {
   getGetDealQueryKey, getListDealsQueryKey, useDeleteDeal, useGetDeal, useListBuyBoxes, useReviewDeal, useUnderwriteDeal, useUpdateDeal,
   type Deal, type DealUpdate,
 } from "@workspace/api-client-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useParams } from "wouter";
 import { CommitteeTab } from "@/components/deal/committee";
@@ -36,6 +36,36 @@ function Workbench({ deal }: { deal: Deal }) {
   const canEdit = me.canEdit && !closed;
   const asked = new URLSearchParams(window.location.search).get("tab");
   const [tab, setTab] = useState(asked && TABS.includes(asked) ? asked : deal.results || !canEdit ? "Summary" : "Inputs");
+  const [dirty, setDirty] = useState(false);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = true; };
+    const leave = (e: MouseEvent) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || !(e.target instanceof Element)) return;
+      const link = e.target.closest("a[href]");
+      if (link && !link.hasAttribute("download") && !confirm("Discard unsaved input changes and leave this deal?")) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    // Same-document Back/Forward doesn't fire beforeunload. Intercept before
+    // the router unmounts this workbench, including browsers without Navigation API.
+    const current = window.location.href;
+    const state = window.history.state;
+    const traverse = (event: PopStateEvent) => {
+      if (window.location.href === current || confirm("Discard unsaved inputs and leave this deal?")) return;
+      event.stopImmediatePropagation();
+      window.history.pushState(state, "", current);
+    };
+    window.addEventListener("popstate", traverse, true);
+    window.addEventListener("beforeunload", warn);
+    document.addEventListener("click", leave, true);
+    return () => {
+      window.removeEventListener("popstate", traverse, true);
+      window.removeEventListener("beforeunload", warn);
+      document.removeEventListener("click", leave, true);
+    };
+  }, [dirty]);
   const [exporting, setExporting] = useState(false);
   const boxes = useListBuyBoxes();
   const update = useUpdateDeal();
@@ -78,7 +108,7 @@ function Workbench({ deal }: { deal: Deal }) {
         action={
           <div className="flex flex-wrap gap-2 items-center">
             <Verdict size="lg" v={r ? h.VERDICT : "Draft"} />
-            {canEdit && <Btn variant="line" disabled={run.isPending} onClick={() => run.mutate({ id: deal.id }, { onSuccess: store, onError: fail("Underwriting failed") })}>{run.isPending ? "Underwriting…" : "Re-run"}</Btn>}
+            {canEdit && <Btn variant="line" disabled={dirty || run.isPending} onClick={() => run.mutate({ id: deal.id }, { onSuccess: store, onError: fail("Underwriting failed") })}>{run.isPending ? "Underwriting…" : "Re-run"}</Btn>}
             <Btn disabled={!r || exporting || r.qc.status === "FAIL"} onClick={download}>{exporting ? "Building…" : "Excel model"}</Btn>
             <Btn variant="line" disabled={!r || r.qc.status === "FAIL"} onClick={() => window.print()}>Print IC memo</Btn>
           </div>
@@ -108,21 +138,31 @@ function Workbench({ deal }: { deal: Deal }) {
           <ul className="list-disc pl-5">{r.qc.problems.filter((p: Any) => p.status === "FAIL").map((p: Any) => <li key={p.check}>{p.check}</li>)}</ul>
         </div>
       )}
+      {!!deal.missing?.length && <div className="border border-gold bg-gold/10 p-3 mb-4 text-sm"><b>Needed for underwriting:</b> {deal.missing.join(", ")}.</div>}
+      {!!deal.inputWarnings?.length && <div role="alert" className="border border-gold bg-gold/10 p-3 mb-4 text-sm break-words">
+        <b>Check saved inputs</b>
+        <ul className="list-disc pl-5">{deal.inputWarnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
+      </div>}
+      {dirty && <div className="panel p-3 mb-4 text-sm flex flex-wrap gap-3 justify-between">
+        <span>Unsaved inputs. Results reflect the last save.</span>
+        <button disabled={update.isPending} className="underline" onClick={() => confirm("Discard unsaved inputs?") && (update.reset(), setDirty(false))}>Discard changes</button>
+      </div>}
       <div role="tablist" className="flex flex-wrap border-b border-ink mb-6">
         {TABS.map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
             className={`px-4 py-2 font-mono text-[11px] uppercase tracking-wider ${tab === t ? "bg-ink text-card" : "hover:bg-muted"}`}>{t}</button>
         ))}
       </div>
-      {tab === "Committee" ? <CommitteeTab deal={deal} /> : tab === "Inputs" ? (
-        <fieldset disabled={!canEdit} className="min-w-0">
-        <Inputs spec={deal.spec as Any} saving={update.isPending}
+      <fieldset hidden={tab !== "Inputs"} disabled={!canEdit || update.isPending || run.isPending} className="min-w-0">
+        {update.isError && <p role="alert" className="text-signal mb-4 break-words">{errorText(update.error)}</p>}
+        <Inputs dirty={dirty} onDirty={setDirty} spec={deal.spec as Any} saving={update.isPending}
           onSave={(spec) => patch({ spec }, (d) => {
+            setDirty(false);
             toast({ title: d.results ? "Saved and underwritten" : "Saved. More inputs are needed to underwrite." });
             if (d.results) setTab("Summary");
           })} />
-        </fieldset>
-      ) : tab === "Diligence" ? (
+      </fieldset>
+      {tab === "Inputs" ? null : tab === "Committee" ? <CommitteeTab deal={deal} /> : tab === "Diligence" ? (
         <Section title="Diligence checklist" kicker={`${deal.checklist.filter((c) => c.done).length} of ${deal.checklist.length}`}>
           {deal.checklist.map((c) => (
             <label key={c.id} className="flex gap-3 items-center px-4 py-3 border-b border-border text-sm">
