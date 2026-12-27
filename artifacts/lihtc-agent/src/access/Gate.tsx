@@ -16,7 +16,7 @@ export function Gate({ children }: { children: ReactNode }) {
       <div className="panel p-8 max-w-md text-center space-y-4">
         <h1 className="font-display text-2xl">{denied ? "Access not authorized" : "Could not check access"}</h1>
         <p className="text-sm text-muted-foreground">
-          {denied ? `Ask your firm administrator to add ${user?.primaryEmailAddress?.emailAddress ?? "your verified email"} to the team.` : "The service did not respond."}
+          {denied ? `Ask your firm administrator to add ${user?.primaryEmailAddress?.emailAddress ?? "your verified email"} to the team.` : (q.error as {data?:{error?:string}})?.data?.error ?? "The service did not respond."}
         </p>
         <div className="flex justify-center gap-3">
           <Btn onClick={() => q.refetch()}>Check again</Btn>

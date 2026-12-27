@@ -5,7 +5,6 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { SignatureSnapshot } from './signatureSnapshot';
 
 export interface Signature {
   id: string;
@@ -15,6 +14,5 @@ export interface Signature {
   note: string;
   revision: string;
   at: string;
-  /** @nullable */
-  snapshot?: SignatureSnapshot;
+  hasSnapshot?: boolean;
 }

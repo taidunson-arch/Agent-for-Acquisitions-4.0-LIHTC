@@ -1,6 +1,6 @@
 // pnpm --filter @workspace/api-server run test:access
 // Runs the real API and model against a throwaway database, which is dropped afterwards.
-// Only sign-in is replaced (clerk-stub.mjs), so no accounts or running server are needed.
+// Sign-in and AI calls are replaced with local stand-ins, so no accounts or running server are needed.
 import { spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { rm } from "node:fs/promises";
@@ -47,7 +47,7 @@ try {
   created = true;
   step("pnpm", ["--filter", "@workspace/db", "run", "push"], { stdio: ["ignore", "ignore", "inherit"] });
   await build({
-    entryPoints: [here("../src/app.ts")],
+    stdin: { contents: `export { default } from "./src/app.ts"; export {pool} from "@workspace/db"; export {cleanSpec} from "./src/lib/engine.ts";`, resolveDir:here(".."), loader:"ts" },
     outfile: here(".build/app.mjs"),
     platform: "node",
     format: "esm",

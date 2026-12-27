@@ -131,9 +131,8 @@ describe("team and roles", () => {
     await expect(403, "viewer", "GET", `/deals/${deal.id}/committee`);
     await expect(403, "viewer", "GET", `/deals/${deal.id}/workbook`);
     const [seen] = await get("/deals", "viewer");
-    assert.deepEqual(Object.keys(seen.spec), ["deal"]);
-    assert.deepEqual(seen.checklist, []);
-    assert.equal(seen.review, null);
+    for(const key of ['spec','results','checklist','review'])assert.equal(seen[key],undefined);
+    assert.equal(seen.units,40);
   });
   test("cross-site writes are refused and refusals are logged", async () => {
     await expect(403, "analyst", "POST", "/deals", { name: "x" }, { "sec-fetch-site": "cross-site" });
@@ -376,7 +375,12 @@ describe("signed case consistency", () => {
     await sign(200, "reviewer", id, "return");
     const done = await complete(d);
     const submitted = await sign(200, "analyst", id, "submit");
-    assert.equal(submitted.events[0].snapshot.exception.reason, reason);
+    assert.equal(submitted.events[0].snapshot,undefined);
+    assert.equal(submitted.events[0].hasSnapshot,true);
+    const snapshotPath=`/deals/${id}/committee/${submitted.events[0].id}`;
+    assert.equal((await get(snapshotPath)).exception.reason, reason);
+    await expect(403,'viewer','GET',snapshotPath);
+    await expect(404,'rival','GET',snapshotPath);
     await sign(422, "reviewer", id, "review", { acceptOverride: undefined });
     await sign(200, "reviewer", id, "review");
     await sign(422, "approver", id, "approve", { acceptOverride: false });
@@ -690,4 +694,130 @@ test("AI requests honor budgets, deadlines, review sharing and stale writes", as
   await db.query("update lihtc_deals set stage='closed' where id=$1", [d.id]);
   await expect(409, "analyst", "POST", review);
   assert.equal(calls, 2);
+});
+
+test("reliability: clean inputs and survive an idle DB disconnect", async () => {
+  const { pool, cleanSpec } = await import("./.build/app.mjs");
+  assert.deepEqual(cleanSpec({ notes: ["  == 1+2", "x".repeat(5000)] }), { notes: ["1+2", "x".repeat(5000)] });
+  assert.throws(() => cleanSpec({ notes: Array(501).fill("x") }), /spec.notes/);
+  const client = await pool.connect();
+  const pid = client.processID;
+  client.release();
+  assert.ok(pool.listenerCount("error") > 0);
+  const lost = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(Error("idle disconnect not detected")), 3000);
+    pool.once("error", () => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+  await db.query("select pg_terminate_backend(pid) from pg_stat_activity where pid=$1 and datname=current_database()", [
+    pid,
+  ]);
+  await lost;
+  assert.equal((await pool.query("select 1 as ok")).rows[0].ok, 1);
+  await get("/deals");
+});
+
+test("reliability: share verified email, never expired identity or cached roles", async (t) => {
+  const id = account("lookup");
+  await setRole("lookup", "analyst");
+  let calls = 0,
+    fail = false;
+  globalThis.identityProbe = async (user) => {
+    if (user === id) {
+      calls++;
+      await new Promise((r) => setTimeout(r, 60));
+      if (fail) throw Error("offline");
+    }
+  };
+  t.after(() => delete globalThis.identityProbe);
+  const check = async (expected) => {
+    const replies = await Promise.all(Array.from({ length: 4 }, () => call(id, "GET", "/deals")));
+    assert.ok(replies.every((x) => x.status === expected));
+  };
+  await check(200);
+  assert.equal(calls, 1);
+  await setRole("lookup", "removed");
+  assert.equal((await call(id, "GET", "/deals")).status, 403);
+  await setRole("lookup", "analyst");
+  const future = Date.now() + 20000;
+  t.mock.method(Date, "now", () => future);
+  fail = true;
+  await check(503);
+  assert.equal(calls, 2);
+  fail = false;
+  await check(200);
+  assert.equal(calls, 3);
+});
+
+test("reliability: 100 signed deals use one data query per list and no historic payloads", async (t) => {
+  const { pool } = await import("./.build/app.mjs");
+  for (const [name, role] of [
+    ["scale", "analyst"],
+    ["observe", "viewer"],
+  ]) {
+    who[name] = account(name);
+    await db.query(`insert into lihtc_members(id,firm,email,user_id,role) values ($1,'scale',$2,$3,$4)`, [
+      name,
+      name + "@example.test",
+      who[name],
+      role,
+    ]);
+  }
+  const seed = await expect(201, "scale", "POST", "/deals", { templateId: "millrace-9pct-nc" });
+  const c = await get(`/deals/${seed.id}/committee`, "scale");
+  await expect(200, "scale", "POST", `/deals/${seed.id}/committee`, {
+    action: "submit",
+    revision: c.revision,
+    last: "",
+    note: "test",
+  });
+  await db.query(
+    `insert into lihtc_deals(id,owner,name,stage,spec,results,checklist,case_index) select 'sample-'||n,owner,name,stage,spec,results,checklist,case_index from lihtc_deals cross join generate_series(1,99)n where id=$1`,
+    [seed.id],
+  );
+  await db.query(
+    `insert into lihtc_signatures(id,firm,deal_id,action,actor,role,note,revision,snapshot) select 'event-'||n,firm,'sample-'||n,action,actor,role,note,revision,snapshot from lihtc_signatures cross join generate_series(1,99)n where deal_id=$1`,
+    [seed.id],
+  );
+  const original = pool.query.bind(pool);
+  const reads = [];
+  t.mock.method(pool, "query", async (...args) => {
+    const out = await original(...args);
+    const text = args[0].text ?? args[0];
+    if (/^select/i.test(text)) reads.push({ text, bytes: Buffer.byteLength(JSON.stringify(out.rows)) });
+    return out;
+  });
+  for (const [path, actor] of [
+    ["/deals", "scale"],
+    ["/deals", "observe"],
+    ["/committee", "scale"],
+  ]) {
+    reads.length = 0;
+    const items = await get(path, actor);
+    assert.equal(items.length, 100);
+    const bytes = Buffer.byteLength(JSON.stringify(items));
+    const data = reads.filter((x) => x.text.includes("lihtc_deals"));
+    console.log(
+      `${actor} ${path}: ${bytes} response bytes, ${reads.length} SELECTs, ${data[0]?.bytes} serialized data bytes`,
+    );
+    assert.equal(reads.length, 2);
+    assert.equal(data.length, 1);
+    assert.ok(data[0].bytes < 140000);
+    assert.ok(bytes < 100000);
+    assert.ok(!data[0].text.includes("snapshot"));
+    assert.ok(items.every((x) => !x.spec && !x.results && !x.review && !x.checklist));
+    if (path === "/committee") assert.ok(items.every((x) => x.status === "Awaiting review"));
+    else {
+      assert.equal(items[0].headline.TDC_TOTAL, seed.results.headline.TDC_TOTAL);
+      assert.equal(items[0].headline.LP_IRR, actor === "scale" ? seed.results.headline.LP_IRR : undefined);
+    }
+  }
+  const p = await get("/portfolio", "scale");
+  assert.equal(p.dealsCounted, 100);
+  assert.deepEqual(await get("/portfolio", "scale"), p);
+  await db.query(`update lihtc_deals set stage='passed' where id='sample-2'`);
+  assert.equal((await get("/portfolio", "scale")).dealsCounted, 99);
+  assert.equal((await get("/portfolio", "rival")).dealsCounted, 0);
 });

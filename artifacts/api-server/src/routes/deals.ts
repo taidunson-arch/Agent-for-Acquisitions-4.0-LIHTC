@@ -1,3 +1,4 @@
+import {summaries,portfolio,indexCase} from "../lib/lists";
 import { inspectInputs, intakeInputs, omitNullFields } from "../lib/validation";
 import { randomUUID } from "node:crypto";
 import { CreateBuyBoxBody, CreateDealBody, ExtractIntakeBody, UpdateDealBody } from "@workspace/api-zod";
@@ -17,7 +18,7 @@ import {
   nextVersion,
   isConflict,
 } from "../lib/committee";
-import { cleanSpec, rollup, SpecError } from "../lib/engine";
+import { cleanSpec, SpecError } from "../lib/engine";
 import { calculate, download, retain, verifiedId, archive } from "../lib/workbooks";
 import { blankSpec, missingInputs, templates, templateSpec } from "../lib/spec";
 
@@ -43,25 +44,6 @@ const present = (d: DealRow) => ({
 const own = (req: Request, res: Response) =>
   and(eq(dealsTable.id, String(req.params.id)), eq(dealsTable.firm, principal(res).firm));
 const CLOSED = { error: "This deal is closed and can no longer be changed." };
-/** Viewers see the pipeline figures only. */
-const summary = (d: DealRow) => {
-  const spec = d.spec as Obj;
-  return {
-    ...present(d),
-    exception: d.spec.verdict_override ? { ...exception(d), reason: "Restricted to the deal team" } : undefined,
-    missing: undefined,
-    inputWarnings: undefined,
-    spec: {
-      deal: {
-        deal_type: spec.deal?.deal_type,
-        total_units: spec.deal?.total_units,
-      },
-    },
-    results: d.results && { headline: (d.results as Obj).headline },
-    checklist: [],
-    review: null,
-  };
-};
 async function find(req: Request, res: Response) {
   const [deal] = await db.select().from(dealsTable).where(own(req, res));
   if (!deal) res.status(404).json({ error: "Deal not found." });
@@ -84,46 +66,9 @@ router.get("/templates", (_req, res) => {
 
 router.get("/deals", async (_req, res) => {
   const { firm, role } = principal(res);
-  const rows = await db.select().from(dealsTable).where(eq(dealsTable.firm, firm)).orderBy(desc(dealsTable.updatedAt));
-  const project = await register(db, firm);
-  res.json(
-    rows.map((d) => {
-      d.stage = project(d).stage;
-      return role === "viewer" ? summary(d) : present(d);
-    }),
-  );
+  res.json(await summaries(firm,role==='viewer'?'viewer':'team'));
 });
-
-/** Every underwritten deal the firm has not passed on, closed ones included. */
-router.get("/portfolio", async (_req, res) => {
-  const deals = await db
-    .select()
-    .from(dealsTable)
-    .where(eq(dealsTable.firm, principal(res).firm));
-  const live = deals.filter((d) => d.stage !== "passed");
-  const underwritten = live.filter((d) => typeof (d.results as Obj | null)?.headline?.TDC_TOTAL === "number");
-  const rows = underwritten.map((d) => {
-    const { deal, parties } = d.spec as Obj;
-    const { headline } = d.results as Obj;
-    return {
-      tdc_total: headline.TDC_TOTAL,
-      verdict: headline.MODEL_VERDICT ?? headline.VERDICT,
-      state: String(deal?.deal_state ?? "")
-        .trim()
-        .toUpperCase(),
-      syndicator: parties?.syndicator,
-      construction_lender: parties?.construction_lender,
-      perm_lender: parties?.perm_lender,
-    };
-  });
-  res.json({
-    ...(await rollup(rows)),
-    exceptions: underwritten.map(exception).filter(Boolean),
-    notUnderwritten: live.length - underwritten.length,
-    passed: deals.length - live.length,
-    qcFailed: underwritten.filter((d) => (d.results as Obj).qc?.status === "FAIL").length,
-  });
-});
+router.get("/portfolio",async (_req,res)=>{res.json(await portfolio(principal(res).firm))});
 
 router.post("/deals", async (req, res) => {
   const body = CreateDealBody.safeParse(req.body);
@@ -246,6 +191,7 @@ async function save(
           })
           .where(own(req, res))
           .returning();
+        if(last)await indexCase(tx,row,after.revision,!!after.blocks.length);
         return close && !canClose ? "Updated underwriting changed the case. Refresh and resubmit for approval." : row;
       },
       { isolationLevel: "serializable" },
@@ -448,11 +394,12 @@ router.delete("/buy-boxes/:id", async (req, res) => {
           .for("update");
         const project = await register(tx, firm);
         for (const d of rows) {
-          const { stage } = project({ ...d, buyBoxId: null });
+          const { stage,revision,blocks,signed } = project({ ...d, buyBoxId: null });
           await tx
             .update(dealsTable)
             .set({ buyBoxId: null, stage, updatedAt: nextVersion(d) })
             .where(and(eq(dealsTable.id, d.id), eq(dealsTable.firm, firm)));
+          if(signed)await indexCase(tx,d,revision,!!blocks.length);
         }
         return 204;
       },

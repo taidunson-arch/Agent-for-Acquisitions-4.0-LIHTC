@@ -1,6 +1,6 @@
 import { Decision } from "@/components/deal/verdict";
 import { useQueryClient } from "@tanstack/react-query";
-import { getListDealsQueryKey, getListTemplatesQueryKey, getGetDealQueryKey, getListCommitteeQueryKey, useCreateDeal, useListDeals, useListTemplates, useUpdateDeal } from "@workspace/api-client-react";
+import { type DealSummary, getGetPortfolioQueryKey, getGetCommitteeCaseQueryKey, getListDealsQueryKey, getListTemplatesQueryKey, getGetDealQueryKey, getListCommitteeQueryKey, useCreateDeal, useListDeals, useListTemplates, useUpdateDeal } from "@workspace/api-client-react";
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { PageHead } from "@/components/shell";
@@ -57,16 +57,24 @@ export default function Pipeline() {
                 {q.data?.map((d) => (
                   <tr key={d.id}>
                     <td>{isViewer ? <b>{d.name}</b> : <Link className="underline font-semibold" href={`/deals/${d.id}`}>{d.name}</Link>}</td>
-                    <td>{TYPE_LABEL[(d.spec as any).deal?.deal_type] ?? "—"}</td>
-                    <td>{num((d.spec as any).deal?.total_units)}</td>
+                    <td>{TYPE_LABEL[d.dealType ?? ""] ?? "—"}</td>
+                    <td>{num(d.units)}</td>
                     <td>{usd(head(d).TDC_TOTAL, true)}</td>
                     <td>{usd(head(d).ANNUAL_CREDIT, true)}</td>
                     <td>{mult(head(d).DCR_MIN)}</td>
                     <td>
                       {!canEdit || d.stage === "closed" || d.stage === "ic_approved" ? STAGE_LABEL[d.stage] : (
-                      <select className="field !w-auto !py-1" aria-label={`Stage for ${d.name}`} value={d.stage}
+                      <select className="field !w-auto !py-1" aria-label={`Stage for ${d.name}`} value={d.stage} disabled={update.isPending}
                         onChange={(e) => update.mutate({ id: d.id, data: { expectedUpdatedAt:d.updatedAt, stage: e.target.value as any } }, {
-                          onSuccess: (saved) => {client.setQueryData(getGetDealQueryKey(d.id),saved); client.invalidateQueries({queryKey:getListCommitteeQueryKey()}); client.invalidateQueries({queryKey:getListDealsQueryKey()});},
+                          onSuccess: async (saved) => {
+                            const key=getListDealsQueryKey();
+                            await client.cancelQueries({queryKey:key});
+                            client.setQueryData<DealSummary[]>(key,rows=>rows?.map(row=>row.id===saved.id && row.updatedAt<=saved.updatedAt?{...row,stage:saved.stage,updatedAt:saved.updatedAt}:row).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)));
+                            client.setQueryData(getGetDealQueryKey(d.id),saved);
+                            client.invalidateQueries({queryKey:getGetCommitteeCaseQueryKey(d.id)});
+                            client.invalidateQueries({queryKey:getListCommitteeQueryKey()});
+                            client.invalidateQueries({queryKey:getGetPortfolioQueryKey()});
+                          },
                           onError: (err) => {client.invalidateQueries({queryKey:getListDealsQueryKey()}); toast({ title: errorText(err), variant: "destructive" });},
                         })}>
                         {STAGES.filter((s) => s === d.stage || (s !== "ic_approved" && s !== "closed")).map((s) => <option key={s} value={s}>{STAGE_LABEL[s]}</option>)}

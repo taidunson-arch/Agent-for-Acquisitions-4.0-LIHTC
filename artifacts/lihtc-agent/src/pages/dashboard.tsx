@@ -15,9 +15,9 @@ export default function Dashboard() {
   const deals = q.data ?? [];
   const live = deals.filter((d) => d.stage !== "passed");
   const total = (key: string) => live.reduce((s, d) => s + (head(d)[key] || 0), 0);
-  const units = live.reduce((s, d) => s + ((d.spec as any).deal?.total_units || 0), 0);
+  const units = live.reduce((s, d) => s + (d.units || 0), 0);
   const count = (v: string) => live.filter((d) => (head(d).MODEL_VERDICT ?? head(d).VERDICT) === v).length;
-  const attention = live.filter((d) => !d.results || !!d.exception || (head(d).MODEL_VERDICT ?? head(d).VERDICT) !== "Go");
+  const attention = live.filter((d) => !d.headline || !!d.exception || (head(d).MODEL_VERDICT ?? head(d).VERDICT) !== "Go");
   return (
     <>
       <PageHead kicker="Command center" title="Affordable portfolio" />
@@ -40,7 +40,7 @@ export default function Dashboard() {
                 <div className="min-w-0">
                   <div className="font-semibold truncate">{d.name}</div>
                   <div className="font-mono text-[10px] uppercase text-muted-foreground">
-                    {d.results ? `${head(d).FAIL_COUNT} fail · ${head(d).WARN_COUNT} warn` : "Inputs incomplete"}
+                    {d.headline ? `${head(d).FAIL_COUNT} fail · ${head(d).WARN_COUNT} warn` : "Inputs incomplete"}
                   </div>
                 </div>
                 <Decision deal={d} />

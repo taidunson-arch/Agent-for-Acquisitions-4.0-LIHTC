@@ -23,6 +23,8 @@ export const dealsTable = pgTable(
     results: jsonb("results").$type<Json>(),
     checklist: jsonb("checklist").$type<ChecklistItem[]>().notNull().default([]),
     review: text("review"),
+    // Derived for list reads only. Signing and closing always re-evaluate the full deal.
+    caseIndex: jsonb("case_index").$type<{revision:string; blocked:boolean; guard:string}>(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },

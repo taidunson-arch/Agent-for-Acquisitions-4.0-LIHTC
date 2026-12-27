@@ -1,3 +1,4 @@
+import { summaries, indexCase } from "../lib/lists";
 import { randomUUID } from "node:crypto";
 import { SignCommitteeBody } from "@workspace/api-zod";
 import { db, dealsTable, signaturesTable, type DealRow } from "@workspace/db";
@@ -5,7 +6,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { verifiedId } from "../lib/workbooks";
 import { principal } from "../lib/access";
-import { committeeCase, eligible, register, diligence, exception, nextVersion, isConflict } from "../lib/committee";
+import { committeeCase, eligible, diligence, exception, nextVersion, isConflict } from "../lib/committee";
 
 type Obj = Record<string, any>;
 const router: IRouter = Router();
@@ -28,15 +29,23 @@ async function view(deal: DealRow, res: Response) {
 
 router.get("/committee", async (_req, res) => {
   const p = principal(res);
-  const project = await register(db, p.firm);
-  const deals = await db.select().from(dealsTable).where(eq(dealsTable.firm, p.firm)).orderBy(desc(dealsTable.updatedAt));
-  const items = [];
-  for (const d of deals) {
-    const c = project(d);
-    if (!c.signed) continue;
-    items.push({ dealId: d.id, name: d.name, stage: c.stage, exception: exception(d), status: c.status });
-  }
-  res.json(items);
+  res.json(await summaries(p.firm, "committee"));
+});
+router.get("/deals/:id/committee/:eventId", async (req, res) => {
+  const t = signaturesTable;
+  const [event] = await db
+    .select({ snapshot: t.snapshot })
+    .from(t)
+    .where(
+      and(
+        eq(t.firm, principal(res).firm),
+        eq(t.dealId, String(req.params.id)),
+        eq(t.id, String(req.params.eventId)),
+        eq(t.action, "submit"),
+      ),
+    );
+  if (!event?.snapshot) return void res.status(404).json({ error: "Submission not found." });
+  res.json(event.snapshot);
 });
 
 router.get("/deals/:id/committee", async (req, res) => {
@@ -95,6 +104,7 @@ router.post("/deals/:id/committee", async (req, res) => {
           .update(dealsTable)
           .set({ stage: action === "approve" ? "ic_approved" : "due_diligence", updatedAt: nextVersion(deal) })
           .where(own(req, res));
+        await indexCase(tx, deal, c.revision, !!c.blocks.length);
         return 200;
       },
       { isolationLevel: "serializable" },

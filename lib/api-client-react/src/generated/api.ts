@@ -32,7 +32,9 @@ import type {
   CommitteeItem,
   Deal,
   DealInput,
+  DealSummary,
   DealUpdate,
+  GetSubmission200,
   HealthStatus,
   IntakeDraft,
   IntakeInput,
@@ -380,9 +382,9 @@ export const getListDealsUrl = () => {
   return `/api/deals`
 }
 
-export const listDeals = async ( options?: Parameters<typeof customFetch>[1]): Promise<Deal[]> => {
+export const listDeals = async ( options?: Parameters<typeof customFetch>[1]): Promise<DealSummary[]> => {
 
-  return customFetch<Deal[]>(getListDealsUrl(),
+  return customFetch<DealSummary[]>(getListDealsUrl(),
   {
     ...options,
     method: 'GET'
@@ -1307,6 +1309,108 @@ export function useListCommittee<TData = Awaited<ReturnType<typeof listCommittee
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListCommitteeQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetSubmissionUrl = (id: string,
+    eventId: string,) => {
+
+
+
+
+  return `/api/deals/${id}/committee/${eventId}`
+}
+
+export const getSubmission = async (id: string,
+    eventId: string, options?: Parameters<typeof customFetch>[1]): Promise<GetSubmission200> => {
+
+  return customFetch<GetSubmission200>(getGetSubmissionUrl(id,eventId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSubmissionQueryKey = (id: string,
+    eventId: string,) => {
+    return [
+    `/api/deals/${id}/committee/${eventId}`
+    ] as const;
+    }
+
+
+export const getGetSubmissionQueryOptions = <TData = Awaited<ReturnType<typeof getSubmission>>, TError = ErrorType<unknown>>(id: string,
+    eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSubmission>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSubmissionQueryKey(id,eventId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSubmission>>> = ({ signal }) => getSubmission(id,eventId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined && eventId !== null && eventId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSubmission>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSubmissionQueryResult = NonNullable<Awaited<ReturnType<typeof getSubmission>>>
+export type GetSubmissionQueryError = ErrorType<unknown>
+
+
+export function useGetSubmission<TData = Awaited<ReturnType<typeof getSubmission>>, TError = ErrorType<unknown>>(
+ id: string,
+    eventId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSubmission>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSubmission>>,
+          TError,
+          Awaited<ReturnType<typeof getSubmission>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSubmission<TData = Awaited<ReturnType<typeof getSubmission>>, TError = ErrorType<unknown>>(
+ id: string,
+    eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSubmission>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSubmission>>,
+          TError,
+          Awaited<ReturnType<typeof getSubmission>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSubmission<TData = Awaited<ReturnType<typeof getSubmission>>, TError = ErrorType<unknown>>(
+ id: string,
+    eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSubmission>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSubmission<TData = Awaited<ReturnType<typeof getSubmission>>, TError = ErrorType<unknown>>(
+ id: string,
+    eventId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSubmission>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSubmissionQueryOptions(id,eventId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

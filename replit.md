@@ -40,3 +40,7 @@ LIHTC mirror of the market-rate Agent for Acquisitions 4.0 (GitHub: taidunson-ar
 ## Not yet ported from 4.0
 
 Markets, strategy, learning, execution/operations, IC slide deck and films.
+
+## Audit checks and rollout
+
+See `AUDIT-RESOLUTION.md` for release steps, coverage and limitations. Keep the bootstrap hash in Secrets, never in tracked configuration. The API suite includes AI and identity stand-ins, list payload limits and idle connection recovery. Run `pnpm --filter @workspace/lihtc-agent run test:inputs` for workbench, list and intake component tests. Push and PR checks are defined in `.github/workflows/checks.yml`.

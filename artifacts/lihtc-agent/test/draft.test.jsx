@@ -6,12 +6,20 @@ import { Decision } from "@/components/deal/verdict";
 import DealPage from "@/pages/deal";
 
 const state = vi.hoisted(() => ({ id: "One", version: "v1", mutate: vi.fn() }));
-vi.mock("wouter", () => ({ useParams: () => state, useLocation: () => [] }));
+vi.mock("wouter", () => ({ Link: "a", useParams: () => state, useLocation: () => [] }));
 vi.mock("@/components/shell", () => ({ PageHead: () => null }));
 vi.mock("@/lib/identity", () => ({ useAccess: () => ({ canEdit: true }) }));
-vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({}) }));
+vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => state.client ?? {} }));
 vi.mock("@workspace/api-client-react", () => ({
-  getGetDealQueryKey: () => [],
+  getGetDealQueryKey: () => ["detail"],
+  getListDealsQueryKey: () => ["deals"],
+  getListTemplatesQueryKey: () => ["samples"],
+  getListCommitteeQueryKey: () => ["committee"],
+  getGetPortfolioQueryKey: () => ["portfolio"],
+  useListDeals: () => ({ data: state.list }),
+  useListTemplates: () => ({}),
+  useGetSubmission: (_id, _event, options) =>
+    options.query.enabled ? { data: { headline: { TDC_TOTAL: 12345 } } } : {},
   useGetDeal: (id) => ({
     data: {
       id,
@@ -30,7 +38,13 @@ vi.mock("@workspace/api-client-react", () => ({
   useUpdateDeal: () => ({ mutate: state.mutate }),
   getGetCommitteeCaseQueryKey: () => [],
   useGetCommitteeCase: () => ({
-    data: { revision: state.version, updatedAt: state.version, blocks: [], allowed: ["review", "return"], events: [] },
+    data: {
+      revision: state.version,
+      updatedAt: state.version,
+      blocks: [],
+      allowed: ["review", "return"],
+      events: state.events ?? [],
+    },
   }),
   useSignCommittee: () => ({ mutate: state.mutate }),
   useUnderwriteDeal: () => ({}),
@@ -185,6 +199,59 @@ test("Intake shows actual omissions, live progress and no partial draft on a str
     expect(node.textContent).not.toContain("Create deal");
   } finally {
     vi.unstubAllGlobals();
+    await act(async () => root.unmount());
+  }
+});
+
+test("stage edits update only one summary and submitted figures appear on expansion", async () => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const { default: Pipeline } = await import("@/pages/pipeline");
+  const target = document.createElement("div");
+  const root = createRoot(target);
+  const d = {
+    name: "Sample",
+    id: "a",
+    updatedAt: "a",
+    units: 42,
+    stage: "intake",
+    headline: { MODEL_VERDICT: "No-Go" },
+  };
+  state.list = [d];
+  state.client = {
+    cancelQueries: vi.fn(),
+    setQueryData: ([key], patch) => {
+      if (key === "deals") state.list = patch(state.list);
+    },
+    invalidateQueries: vi.fn(),
+  };
+  try {
+    await act(async () => root.render(<Pipeline />));
+    expect(target.textContent).toContain("42");
+    const select = target.querySelector('[aria-label="Stage for Sample"]');
+    await act(async () => {
+      select.value = "passed";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const [request, handlers] = state.mutate.mock.calls.at(-1);
+    expect(request.data.expectedUpdatedAt).toBe("a");
+    await act(async () => handlers.onSuccess({ ...d, stage: "passed", updatedAt: "b", spec: { private: true } }));
+    expect(state.client.invalidateQueries).not.toHaveBeenCalledWith({ queryKey: ["deals"] });
+    expect(state.list).toEqual([{ ...d, stage: "passed", updatedAt: "b" }]);
+    await act(async () => root.render(<Pipeline />));
+    expect(target.querySelector('[aria-label="Stage for Sample"]').value).toBe("passed");
+    state.events = [{ id: "event", at: "2026-01-01", action: "submit", hasSnapshot: true }];
+    await act(async () => root.render(<CommitteeTab deal={{ ...d, updatedAt: state.version }} />));
+    const details = target.querySelector("details");
+    expect(details.textContent).not.toContain("12,345");
+    await act(async () => {
+      details.open = true;
+      details.dispatchEvent(new Event("toggle"));
+    });
+    expect(details.textContent).toContain("12,345");
+    expect(details.textContent).toContain("Download record");
+  } finally {
+    delete state.events;
+    delete state.client;
     await act(async () => root.unmount());
   }
 });

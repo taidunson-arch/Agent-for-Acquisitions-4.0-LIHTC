@@ -62,38 +62,21 @@ export const ListTemplatesResponseItem = zod.object({
 export const ListTemplatesResponse = zod.array(ListTemplatesResponseItem)
 
 
-export const listDealsResponseChecklistItemIdMax = 80;
-
-export const listDealsResponseChecklistItemTitleMax = 300;
-
-export const listDealsResponseChecklistItemCategoryMax = 80;
-
-
-
 export const ListDealsResponseItem = zod.object({
   "id": zod.string(),
   "name": zod.string(),
   "stage": zod.string(),
-  "buyBoxId": zod.string().nullish(),
-  "spec": zod.record(zod.string(), zod.unknown()),
-  "results": zod.record(zod.string(), zod.unknown()).nullish(),
+  "updatedAt": zod.string(),
+  "dealType": zod.string().nullish(),
+  "units": zod.number().nullish(),
+  "headline": zod.record(zod.string(), zod.unknown()).nullish(),
   "exception": zod.object({
   "name": zod.string(),
   "model": zod.string(),
   "requested": zod.string(),
   "effective": zod.string(),
   "reason": zod.string()
-}).optional(),
-  "inputWarnings": zod.array(zod.string()).optional(),
-  "missing": zod.array(zod.string()).optional(),
-  "checklist": zod.array(zod.object({
-  "id": zod.string().max(listDealsResponseChecklistItemIdMax),
-  "title": zod.string().max(listDealsResponseChecklistItemTitleMax),
-  "category": zod.string().max(listDealsResponseChecklistItemCategoryMax),
-  "done": zod.boolean()
-})),
-  "review": zod.string().nullish(),
-  "updatedAt": zod.string()
+}).optional()
 })
 export const ListDealsResponse = zod.array(ListDealsResponseItem)
 
@@ -404,6 +387,14 @@ export const ListCommitteeResponseItem = zod.object({
 export const ListCommitteeResponse = zod.array(ListCommitteeResponseItem)
 
 
+export const GetSubmissionParams = zod.object({
+  "id": zod.coerce.string(),
+  "eventId": zod.coerce.string()
+})
+
+export const GetSubmissionResponse = zod.record(zod.string(), zod.unknown())
+
+
 export const GetCommitteeCaseParams = zod.object({
   "id": zod.coerce.string()
 })
@@ -422,7 +413,7 @@ export const GetCommitteeCaseResponse = zod.object({
   "note": zod.string(),
   "revision": zod.string(),
   "at": zod.string(),
-  "snapshot": zod.record(zod.string(), zod.unknown()).nullish()
+  "hasSnapshot": zod.boolean().optional()
 }))
 })
 
@@ -458,7 +449,7 @@ export const SignCommitteeResponse = zod.object({
   "note": zod.string(),
   "revision": zod.string(),
   "at": zod.string(),
-  "snapshot": zod.record(zod.string(), zod.unknown()).nullish()
+  "hasSnapshot": zod.boolean().optional()
 }))
 })
 

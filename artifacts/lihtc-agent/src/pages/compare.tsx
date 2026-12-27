@@ -11,7 +11,7 @@ export default function Compare() {
   const [picked, setPicked] = useState<string[]>([]);
   if (q.isLoading) return <Sk className="h-64" />;
   if (q.isError) return <ErrorState onRetry={() => q.refetch()} />;
-  const ready = (q.data ?? []).filter((d) => d.results);
+  const ready = (q.data ?? []).filter((d) => d.headline);
   const chosen = ready.filter((d) => picked.includes(d.id));
   return (
     <>

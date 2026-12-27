@@ -9,4 +9,4 @@
 /**
  * @nullable
  */
-export type SignatureSnapshot = { [key: string]: unknown } | null;
+export type DealSummaryHeadline = { [key: string]: unknown } | null;

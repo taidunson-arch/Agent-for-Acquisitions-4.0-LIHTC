@@ -1,7 +1,7 @@
 import { justified } from "./validation";
 import { createHash } from "node:crypto";
 import { buyBoxesTable, db, signaturesTable, type BuyBoxRow, type DealRow } from "@workspace/db";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, isNotNull } from "drizzle-orm";
 import type { Principal, Role } from "./access";
 
 type Obj = Record<string, any>;
@@ -91,8 +91,9 @@ export async function committeeCase(store: Store, deal: DealRow, p: Principal) {
         .from(buyBoxesTable)
         .where(and(eq(buyBoxesTable.id, deal.buyBoxId), eq(buyBoxesTable.firm, p.firm)))
     : [];
+  const {snapshot,...metadata}=getTableColumns(signaturesTable);
   const events = await store
-    .select()
+    .select({...metadata,hasSnapshot:isNotNull(snapshot)})
     .from(signaturesTable)
     .where(and(eq(signaturesTable.dealId, deal.id), eq(signaturesTable.firm, p.firm)))
     .orderBy(desc(signaturesTable.at));
@@ -137,7 +138,7 @@ export function diligence(d: DealRow) {
   );
   return [...required, ...legacy];
 }
-export function exception(d: DealRow) {
+export function exception(d: Pick<DealRow,"spec"|"results"|"name">) {
   if (!d.spec.verdict_override) return undefined;
   const h = d.results?.headline as Obj | undefined;
   return {
@@ -153,7 +154,7 @@ export function isConflict(error: any) {
   return ["40001", "40P01"].includes((error.cause ?? error).code);
 }
 
-function evaluate(deal: DealRow, box: BuyBoxRow | undefined, events: Event[]) {
+export function evaluate(deal: DealRow, box: BuyBoxRow | undefined, events: Event[]) {
   const revision = fingerprint(deal, box);
   const blocks = blockers(deal, box);
   if (deal.stage === "passed")

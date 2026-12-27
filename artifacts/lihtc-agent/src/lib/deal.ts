@@ -1,7 +1,7 @@
-import type { BuyBox, Deal } from "@workspace/api-client-react";
+import type { BuyBox, Deal, DealSummary } from "@workspace/api-client-react";
 
 export type Any = Record<string, any>;
-export const head = (d: Deal): Any => ((d.results as Any | null)?.headline ?? {}) as Any;
+export const head = (d: Deal | DealSummary): Any => ("spec" in d ? (d.results as Any | null)?.headline : d.headline) ?? {};
 
 /** Buy box screens sit alongside the model verdict and never change it. */
 export function fit(d: Deal, box?: BuyBox) {

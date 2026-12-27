@@ -5,6 +5,7 @@ export const getAuth = (req) => ({ userId: req.headers["x-test-user"] ?? null })
 export const clerkClient = {
   users: {
     getUser: async (id) => {
+      await globalThis.identityProbe?.(id);
       const a = accounts.get(id);
       return { primaryEmailAddress: a && { emailAddress: a.email, verification: { status: a.verified ? "verified" : "unverified" } } };
     },

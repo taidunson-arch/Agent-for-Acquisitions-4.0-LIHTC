@@ -68,6 +68,25 @@ export interface ChecklistItem {
   done: boolean;
 }
 
+/**
+ * @nullable
+ */
+export type DealSummaryHeadline = { [key: string]: unknown } | null;
+
+export interface DealSummary {
+  id: string;
+  name: string;
+  stage: string;
+  updatedAt: string;
+  /** @nullable */
+  dealType?: string | null;
+  /** @nullable */
+  units?: number | null;
+  /** @nullable */
+  headline?: DealSummaryHeadline;
+  exception?: ExceptionSummary;
+}
+
 export type DealSpec = { [key: string]: unknown };
 
 /**
@@ -238,11 +257,6 @@ export interface CommitteeItem {
   status: string;
 }
 
-/**
- * @nullable
- */
-export type SignatureSnapshot = { [key: string]: unknown } | null;
-
 export interface Signature {
   id: string;
   action: string;
@@ -251,8 +265,7 @@ export interface Signature {
   note: string;
   revision: string;
   at: string;
-  /** @nullable */
-  snapshot?: SignatureSnapshot;
+  hasSnapshot?: boolean;
 }
 
 export type CommitteeCaseAllowedItem = typeof CommitteeCaseAllowedItem[keyof typeof CommitteeCaseAllowedItem];
@@ -295,4 +308,6 @@ export interface SignatureInput {
      */
   note: string;
 }
+
+export type GetSubmission200 = { [key: string]: unknown };
 

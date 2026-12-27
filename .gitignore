@@ -55,3 +55,8 @@ Thumbs.db
 .local/
 
 __pycache__/
+
+/.conversation/attached_assets/
+/artifacts/api-server/test/.build/
+
+/generated-artifacts/

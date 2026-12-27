@@ -11,6 +11,10 @@ if (!process.env.DATABASE_URL) {
 }
 
 export const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+// pg discards a broken idle socket. Without this listener the error kills the process.
+pool.on("error", (error: NodeJS.ErrnoException) => {
+  console.error("Idle database connection lost; pool will reconnect on demand",error.code ?? "unknown");
+});
 export const db = drizzle(pool, { schema });
 
 export * from "./schema";

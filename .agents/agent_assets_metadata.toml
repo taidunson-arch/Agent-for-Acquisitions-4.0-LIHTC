@@ -1,0 +1,16 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "iubMJwDCf_VmvZ0K_DytS"
+uri = "file://generated-artifacts/LIHTC-audit-resolution.html"
+type = "html"
+title = "LIHTC audit resolution and release checklist"
+description = "Finding-by-finding outcomes, 100-deal measurements, verification limits and steps for existing approvals and admin access."
+logical_id = "9ca3da10-39ed-4f71-abd3-a51e01cbe23b"
+content_hash = "sha256:b5ca2f017d288d225714d828f52411cc5da9a1ab910c88a0193a75334530ab46"
+size = 9518
+mtime_ms = 1798395411348
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:22f5437c-9fad-4285-89f7-919b76ab9127/9ca3da10-39ed-4f71-abd3-a51e01cbe23b/373d7eb6-99c4-4d9d-bf5a-7fa817b81e85"
+storage_version_token = "1798395445012232"
+content_type = "text/html"

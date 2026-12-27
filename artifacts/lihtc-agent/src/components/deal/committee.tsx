@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import {
   getGetCommitteeCaseQueryKey, getGetDealQueryKey, getListCommitteeQueryKey, getListDealsQueryKey, useGetCommitteeCase, useSignCommittee,
-  type Deal, type SignatureInput,
+  type Deal, type SignatureInput, type Signature, useGetSubmission,
 } from "@workspace/api-client-react";
 import { useState } from "react";
 import { Btn, ErrorState, Section, Sk, Verdict } from "@/components/ui-kit";
@@ -63,7 +63,7 @@ export function CommitteeTab({ deal }: { deal: Deal }) {
       </Section>
       <Section title="Signed register" kicker="Newest first">
         {c.events.map((e) => {
-          const s = e.snapshot as any;
+
           return (
             <div key={e.id} className="px-4 py-3 border-b border-border text-sm">
               <div className="flex flex-wrap gap-2 justify-between">
@@ -71,32 +71,61 @@ export function CommitteeTab({ deal }: { deal: Deal }) {
                 <span className="font-mono text-xs">{new Date(e.at).toLocaleString()}{e.revision !== c.revision && " · earlier version"}</span>
               </div>
               <p className="whitespace-pre-wrap">{e.note}</p>
-              {s && (
-                <details className="mt-1">
-                  <summary className="cursor-pointer underline">Case as submitted</summary>
-                  <div className="flex flex-wrap gap-4 items-center mt-2 font-mono text-xs">
-                    Model: <Verdict v={s.headline?.MODEL_VERDICT ?? (s.spec?.verdict_override ? "Unknown" : s.headline?.VERDICT ?? "Draft")} />
-                    <span>TDC {usd(s.headline?.TDC_TOTAL)}</span>
-                    <span>Credit {usd(s.headline?.ANNUAL_CREDIT)}</span>
-                    <span>Deferred fee {usd(s.headline?.DEFERRED_DEV_FEE)}</span>
-                    <span>Min DCR {mult(s.headline?.DCR_MIN)}</span>
-                    {s.spec?.verdict_override && <span className="text-signal">Analyst override: {s.spec.verdict_override} · Effective: {s.headline?.VERDICT ?? "Draft"} · Reason: {s.spec.verdict_override_reason || "no reason given"}</span>}
-                    <button className="underline" onClick={() => {
-                      const url = URL.createObjectURL(new Blob([JSON.stringify({ ...e }, null, 2)], { type: "application/json" }));
-                      const a = document.createElement("a");
-                      a.href = url;
-                      a.download = `committee-case-${e.id.slice(0, 8)}.json`;
-                      a.click();
-                      setTimeout(() => URL.revokeObjectURL(url), 1000);
-                    }}>Download record</button>
-                  </div>
-                </details>
-              )}
+              {e.hasSnapshot && <Submission id={deal.id} e={e} />}
             </div>
           );
         })}
         {!c.events.length && <p className="p-4 text-sm">No signatures yet.</p>}
       </Section>
     </div>
+  );
+}
+
+function Submission({ id, e }: { id: string; e: Signature }) {
+  const [open, setOpen] = useState(false);
+  const q = useGetSubmission(id, e.id, { query: { enabled: open, staleTime: Infinity } });
+  const s = q.data as any;
+  return (
+    <details className="mt-1" onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary className="cursor-pointer underline">Case as submitted</summary>
+      {open &&
+        (q.isError ? (
+          <ErrorState onRetry={() => q.refetch()} />
+        ) : !s ? (
+          <Sk className="h-12" />
+        ) : (
+          <div className="flex flex-wrap gap-4 items-center mt-2 font-mono text-xs">
+            Model:{" "}
+            <Verdict
+              v={s.headline?.MODEL_VERDICT ?? (s.spec?.verdict_override ? "Unknown" : (s.headline?.VERDICT ?? "Draft"))}
+            />
+            <span>TDC {usd(s.headline?.TDC_TOTAL)}</span>
+            <span>Credit {usd(s.headline?.ANNUAL_CREDIT)}</span>
+            <span>Deferred fee {usd(s.headline?.DEFERRED_DEV_FEE)}</span>
+            <span>Min DCR {mult(s.headline?.DCR_MIN)}</span>
+            {s.spec?.verdict_override && (
+              <span className="text-signal">
+                Analyst override: {s.spec.verdict_override} · Effective: {s.headline?.VERDICT ?? "Draft"} · Reason:{" "}
+                {s.spec.verdict_override_reason || "no reason given"}
+              </span>
+            )}
+            <button
+              className="underline"
+              onClick={() => {
+                const url = URL.createObjectURL(
+                  new Blob([JSON.stringify({ ...e, snapshot: s }, null, 2)], { type: "application/json" }),
+                );
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = `committee-case-${e.id.slice(0, 8)}.json`;
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+              }}
+            >
+              Download record
+            </button>
+          </div>
+        ))}
+    </details>
   );
 }

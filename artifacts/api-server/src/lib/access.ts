@@ -18,7 +18,8 @@ export function permits(role: Role, method: string, path: string, body?: Record<
   if (role === "viewer") return read && path === "/deals";
   if (read) return true;
   if (/^\/deals\/[^/]+\/committee$/.test(path)) return ["analyst", "reviewer", "approver"].includes(role);
-  if (method === "PATCH" && body?.stage === "closed") return role === "approver" && Object.keys(body).every(k => k === "stage" || k === "expectedUpdatedAt");
+  if (method === "PATCH" && body?.stage === "closed")
+    return role === "approver" && Object.keys(body).every((k) => k === "stage" || k === "expectedUpdatedAt");
   if (path.startsWith("/buy-boxes") || (method === "DELETE" && /^\/deals\/[^/]+$/.test(path))) return role === "admin";
   return role === "analyst" || role === "admin";
 }
@@ -38,17 +39,41 @@ async function initializeFirstAdmin(userId: string, email: string) {
     // Removed members keep their row, so this can never run twice.
     if ((await tx.select({ id: membersTable.id }).from(membersTable).limit(1)).length) return;
     await tx.insert(membersTable).values({ id: randomUUID(), firm: "primary", email, userId, role: "admin" });
-    await tx.insert(activityTable).values({ id: randomUUID(), firm: "primary", actor: email, action: "First administrator activated" });
+    await tx
+      .insert(activityTable)
+      .values({ id: randomUUID(), firm: "primary", actor: email, action: "First administrator activated" });
   });
 }
 
+class IdentityUnavailable extends Error {}
+const pending = new Map<string, Promise<string | null>>();
+function lookup(id: string) {
+  const existing = pending.get(id);
+  if (existing) return existing;
+  let timer: ReturnType<typeof setTimeout>;
+  const request = Promise.race([
+    verifiedEmail(id),
+    new Promise<never>((_, reject) => {
+      timer = setTimeout(reject, 8000);
+    }),
+  ])
+    .catch(() => {
+      throw new IdentityUnavailable();
+    })
+    .finally(() => {
+      clearTimeout(timer);
+      pending.delete(id);
+    });
+  pending.set(id, request);
+  return request;
+}
 // Only the verified address is cached. Membership and role are read every request.
 const emails = new Map<string, { email: string; until: number }>();
 
 async function resolve(userId: string): Promise<Principal | null> {
   let email = emails.get(userId)?.until! > Date.now() ? emails.get(userId)!.email : null;
   if (!email) {
-    email = await verifiedEmail(userId);
+    email = await lookup(userId);
     if (!email) return null;
     if (emails.size >= 500) emails.delete(emails.keys().next().value!);
     emails.set(userId, { email, until: Date.now() + 15_000 });
@@ -72,7 +97,9 @@ async function resolve(userId: string): Promise<Principal | null> {
 }
 
 export async function record(p: Principal, action: string, details = "") {
-  await db.insert(activityTable).values({ id: randomUUID(), firm: p.firm, actor: p.email, action, details: details.slice(0, 500) });
+  await db
+    .insert(activityTable)
+    .values({ id: randomUUID(), firm: p.firm, actor: p.email, action, details: details.slice(0, 500) });
 }
 
 export const authorize: RequestHandler = async (req: Request, res, next) => {
@@ -82,7 +109,17 @@ export const authorize: RequestHandler = async (req: Request, res, next) => {
     res.status(401).json({ error: "Sign in to continue." });
     return;
   }
-  const member = await resolve(userId);
+  let member;
+  try {
+    member = await resolve(userId);
+  } catch (e) {
+    if (!(e instanceof IdentityUnavailable)) throw e;
+    res
+      .set("Retry-After", "15")
+      .status(503)
+      .json({ error: "Sign-in verification temporarily unavailable. Retry in 15 seconds." });
+    return;
+  }
   if (!member) {
     res.status(403).json({ error: "Ask your firm administrator to authorize your verified email." });
     return;
@@ -96,9 +133,13 @@ export const authorize: RequestHandler = async (req: Request, res, next) => {
   }
   const allowed = permits(member.role, req.method, path, req.body);
   if (!allowed || write) {
-    const fields = Object.keys(req.body ?? {}).filter((k) => /^\w{1,30}$/.test(k)).join(", ");
+    const fields = Object.keys(req.body ?? {})
+      .filter((k) => /^\w{1,30}$/.test(k))
+      .join(", ");
     res.once("finish", () => {
-      record(member, `${req.method} ${path.slice(0, 120)}`, `${res.statusCode}${fields ? ` · ${fields}` : ""}`).catch(() => req.log.error("Could not record activity"));
+      record(member, `${req.method} ${path.slice(0, 120)}`, `${res.statusCode}${fields ? ` · ${fields}` : ""}`).catch(
+        () => req.log.error("Could not record activity"),
+      );
     });
   }
   if (!allowed) {

@@ -27,7 +27,7 @@ paths:
     get:
       operationId: listDeals
       responses:
-        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Deal" } } } } }
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/DealSummary" } } } } }
     post:
       operationId: createDeal
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/DealInput" } } } }
@@ -86,6 +86,14 @@ paths:
       operationId: listCommittee
       responses:
         "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/CommitteeItem" } } } } }
+  /deals/{id}/committee/{eventId}:
+    get:
+      operationId: getSubmission
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: eventId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: Submitted case, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
   /deals/{id}/committee:
     parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
     get:
@@ -173,6 +181,18 @@ components:
         title: { type: string, maxLength: 300 }
         category: { type: string, maxLength: 80 }
         done: { type: boolean }
+    DealSummary:
+      type: object
+      required: [id, name, stage, updatedAt]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        stage: { type: string }
+        updatedAt: { type: string }
+        dealType: { type: ["string", "null"] }
+        units: { type: ["number", "null"] }
+        headline: { type: ["object", "null"], additionalProperties: true }
+        exception: { $ref: "#/components/schemas/ExceptionSummary" }
     Deal:
       type: object
       required: [id, name, stage, spec, checklist, updatedAt]
@@ -309,7 +329,7 @@ components:
         note: { type: string }
         revision: { type: string }
         at: { type: string }
-        snapshot: { type: ["object", "null"], additionalProperties: true }
+        hasSnapshot: { type: boolean }
     CommitteeCase:
       type: object
       required: [revision, status, blocks, allowed, events]
