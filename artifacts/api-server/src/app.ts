@@ -3,6 +3,7 @@ import { publishableKeyFromHost } from "@clerk/shared/keys";
 import cors from "cors";
 import express, { type Express } from "express";
 import pinoHttp from "pino-http";
+import { ModelError } from "./lib/worker";
 import { SpecError } from "./lib/engine";
 import { logger } from "./lib/logger";
 import {
@@ -47,6 +48,10 @@ app.use(
     if (err && typeof err === "object" && "type" in err && err.type === "entity.too.large") {
       res.status(413).json({ error: "Request body exceeds the 8 MiB limit." });
       return;
+    }
+    if (err instanceof ModelError) {
+      if(err.status===503)res.set("Retry-After","15");
+      res.status(err.status).json({error:err.message});return;
     }
     if (err instanceof SpecError) {
       res.status(422).json({ error: err.message });

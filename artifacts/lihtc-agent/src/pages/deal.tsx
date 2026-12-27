@@ -89,11 +89,12 @@ function Workbench({ deal }: { deal: Deal }) {
   const patch = (data: DealUpdate, done?: (d: Deal) => void) =>
     update.mutate({ id: deal.id, data:{...data,expectedUpdatedAt:draftVersion ?? deal.updatedAt} }, { onSuccess: (d) => { store(d); done?.(d); }, onError: (e) => {fail("Not saved")(e); client.invalidateQueries({queryKey:getGetDealQueryKey(deal.id)}); client.invalidateQueries({queryKey:getListDealsQueryKey()}); client.invalidateQueries({queryKey:getListCommitteeQueryKey()});} });
 
-  async function download() {
+  async function download(closing = false) {
     setExporting(true);
     try {
-      const res = await fetch(`${import.meta.env.BASE_URL}api/deals/${deal.id}/workbook`);
+      const res = await fetch(`${import.meta.env.BASE_URL}api/deals/${deal.id}/workbook${closing ? "?version=closing" : ""}`);
       if (!res.ok) throw { data: await res.json().catch(() => ({})) };
+      if(res.headers.get("X-Workbook-Origin")==="reconstruction")toast({title:"Reconstructed workbook", description:"The original workbook was not archived. This is a newly checked reconstruction, not the signed original."});
       const url = URL.createObjectURL(await res.blob());
       const a = document.createElement("a");
       a.href = url;
@@ -113,7 +114,8 @@ function Workbench({ deal }: { deal: Deal }) {
           <div className="flex flex-wrap gap-2 items-center">
             <Decision deal={deal} large />
             {canEdit && <Btn variant="line" disabled={dirty || update.isPending || run.isPending} onClick={() => run.mutate({ id: deal.id }, { onSuccess: store, onError: fail("Underwriting failed") })}>{run.isPending ? "Underwriting…" : "Re-run"}</Btn>}
-            <Btn disabled={!r || exporting || r.qc.status === "FAIL"} onClick={download}>{exporting ? "Building…" : "Excel model"}</Btn>
+            <Btn disabled={!r || exporting || r.qc.status === "FAIL"} onClick={() => download()}>{exporting ? "Preparing…" : r && !r.runId && r.qc.status!=="FAIL" ? "Reconstruct Excel copy" : r?.approvedRunId ? "Approved Excel" : "Excel model"}</Btn>
+            {closed && r?.approvedRunId && r.approvedRunId!==r.runId && <Btn disabled={exporting} variant="line" onClick={()=>download(true)}>Closing Excel</Btn>}
             <Btn variant="line" disabled={!r || r.qc.status === "FAIL"} onClick={() => window.print()}>Print IC memo</Btn>
           </div>
         } />

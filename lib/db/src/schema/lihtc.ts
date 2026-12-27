@@ -77,7 +77,9 @@ export const signaturesTable = pgTable(
   {
     id: text("id").primaryKey(),
     firm: text("firm").notNull(),
-    dealId: text("deal_id").notNull().references(() => dealsTable.id, { onDelete: "restrict" }),
+    dealId: text("deal_id")
+      .notNull()
+      .references(() => dealsTable.id, { onDelete: "restrict" }),
     at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
     action: text("action").notNull(),
     actor: text("actor").notNull(),
@@ -85,7 +87,28 @@ export const signaturesTable = pgTable(
     note: text("note").notNull(),
     revision: text("revision").notNull(),
     /** The case exactly as submitted. */
+    workbookId: text("workbook_id"),
     snapshot: jsonb("snapshot").$type<Json>(),
   },
   (t) => [index("lihtc_signatures_by_deal").on(t.firm, t.dealId, t.at)],
+);
+
+/** Immutable checked Excel runs; never join the payload to deal or register lists. */
+export const workbooksTable = pgTable(
+  "lihtc_workbooks",
+  {
+    id: text("id").primaryKey(),
+    firm: text("firm").notNull(),
+    dealId: text("deal_id")
+      .notNull()
+      .references(() => dealsTable.id, { onDelete: "cascade" }),
+    version: text("version").notNull(),
+    day: text("day").notNull(),
+    inputs: text("inputs").notNull(),
+    calculation: text("calculation").notNull(),
+    digest: text("digest").notNull(),
+    payload: text("payload").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("lihtc_runs_by_deal").on(t.firm, t.dealId, t.inputs)],
 );

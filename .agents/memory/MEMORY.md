@@ -1,1 +1,2 @@
 - [Committee revisions](committee.md) — when identical content can restore an approval, and why legacy approvals need resubmission.
+- [Excel worker lifecycle](excel.md) — startup race on this LibreOffice build and why to retain both approval and closing bytes.

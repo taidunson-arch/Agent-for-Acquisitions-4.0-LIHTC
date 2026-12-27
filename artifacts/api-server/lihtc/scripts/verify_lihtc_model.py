@@ -90,14 +90,16 @@ def recalc_libreoffice(path):
     import tempfile
     soffice = shutil.which("soffice") or shutil.which("libreoffice")
     if not soffice:
-        return {"status": "skipped", "reason": "no recalc helper and no LibreOffice on PATH — cached values may be missing; "
-                                                "install LibreOffice or set LIHTC_RECALC_SCRIPT"}
+        raise FileNotFoundError("LibreOffice unavailable")
     src = os.path.abspath(path)
     with tempfile.TemporaryDirectory() as td:
-        out = subprocess.run([soffice, "--headless", "--calc", "--convert-to", "xlsx", "--outdir", td, src],
-                             capture_output=True, text=True, timeout=600)
+        profile = os.getenv("LIHTC_PROFILE")
+        flags = ["-env:UserInstallation=" + profile] if profile else []
+        # In API mode the parent owns the one deadline for the entire process group.
+        out = subprocess.run([soffice, *flags, "--headless", "--norestore", "--calc", "--convert-to", "xlsx", "--outdir", td, src],
+                             capture_output=True, text=True, timeout=None if profile else 60)
         produced = os.path.join(td, os.path.basename(src))
-        if not os.path.exists(produced):
+        if out.returncode or not os.path.exists(produced):
             return {"status": "failed", "reason": "LibreOffice conversion produced no file", "stderr": out.stderr[-800:]}
         shutil.copyfile(produced, src)
     return {"method": "libreoffice --convert-to xlsx", "status": "recalculated"}
@@ -384,7 +386,7 @@ def y15_balance_closed_form(loan, rate, amort_years, io_months, term_years):
 
 
 # --------------------------------------------------------------------------- main
-def main():
+def main(argv=None, return_book=False):
     ap = argparse.ArgumentParser()
     ap.add_argument("model")
     ap.add_argument("--spec")
@@ -393,12 +395,14 @@ def main():
     ap.add_argument("--irr-tol", type=float, default=0.0005)
     ap.add_argument("--chain-tol-rel", type=float, default=0.001, help="relative tolerance for the independent §42/equity/construction chain")
     ap.add_argument("--allow-missing-npf", action="store_true")
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
     qc = QC()
     report = {"model": a.model}
 
     if not a.no_recalc:
         report["recalc"] = recalc(a.model)
+        if report["recalc"].get("status") == "failed":
+            raise RuntimeError("LibreOffice recalculation failed")
 
     wbf = load_workbook(a.model)
     wbv = load_workbook(a.model, data_only=True)
@@ -622,6 +626,8 @@ def main():
     report["checks"] = qc.checks
     report["status"] = "FAIL" if qc.fails else ("PASS_WITH_WARNINGS" if qc.warns else "PASS")
 
+    if return_book:
+        return report, wbv
     if a.json:
         print(json.dumps(report, indent=2, default=str))
     else:

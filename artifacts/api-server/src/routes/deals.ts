@@ -16,7 +16,8 @@ import {
   nextVersion,
   isConflict,
 } from "../lib/committee";
-import { cleanSpec, rollup, SpecError, underwrite } from "../lib/engine";
+import { cleanSpec, rollup, SpecError } from "../lib/engine";
+import { calculate, download, retain, verifiedId, archive } from "../lib/workbooks";
 import { blankSpec, missingInputs, templates, templateSpec } from "../lib/spec";
 
 type Obj = Record<string, any>;
@@ -62,14 +63,13 @@ async function find(req: Request, res: Response) {
 }
 
 /** Cleans a spec and, when the required inputs are present, underwrites it. */
-async function prepare(input: Obj) {
+async function prepare(input: Obj, firm: string, id: string, base?: DealRow, force = false) {
   const spec = omitNullFields(cleanSpec(input) as Obj) as Obj;
   inspectInputs(spec, true);
   spec.deal = { ...(spec.deal ?? {}), build_date: today() };
   if (JSON.stringify(spec).length > 200_000) throw new SpecError(["spec: maximum length is 200000 JSON characters."]);
-  if (missingInputs(spec).length) return { spec, results: null };
-  const { results } = await underwrite(spec);
-  return { spec, results };
+  if (missingInputs(spec).length) return { spec, results: null, run: undefined };
+  return { spec, ...(await calculate(spec, firm, id, base, force)) };
 }
 
 router.get("/templates", (_req, res) => {
@@ -133,18 +133,24 @@ router.post("/deals", async (req, res) => {
   }
   if (name && base.deal !== undefined) inspectInputs({ deal: base.deal }, true);
   if (name) base.deal = { ...base.deal, deal_name: name };
-  const { spec, results } = await prepare(base);
-  const [row] = await db
-    .insert(dealsTable)
-    .values({
-      id: randomUUID(),
-      firm: principal(res).firm,
-      name: String((spec.deal as Obj).deal_name || "Untitled deal").slice(0, 160),
-      spec,
-      results,
-      checklist: DEFAULT_CHECKLIST.map(([category, title]) => ({ id: randomUUID(), category, title, done: false })),
-    })
-    .returning();
+  const id = randomUUID(),
+    firm = principal(res).firm;
+  const { spec, results, run } = await prepare(base, firm, id);
+  const row = await db.transaction(async (tx) => {
+    const [created] = await tx
+      .insert(dealsTable)
+      .values({
+        id,
+        firm,
+        name: String((spec.deal as Obj).deal_name || "Untitled deal").slice(0, 160),
+        spec,
+        results,
+        checklist: DEFAULT_CHECKLIST.map(([category, title]) => ({ id: randomUUID(), category, title, done: false })),
+      })
+      .returning();
+    await retain(tx, run);
+    return created;
+  });
   res.status(201).json(present(row));
 });
 
@@ -156,7 +162,14 @@ router.get("/deals/:id", async (req, res) => {
 const stale = "The deal changed. Refresh and compare the latest version before saving.";
 // Expensive work runs before the lock. Compare the version again under lock,
 // then derive the stage against the exact results about to be persisted.
-async function save(req: Request, res: Response, base: DealRow, changes: Partial<DealRow>, close = false) {
+async function save(
+  req: Request,
+  res: Response,
+  base: DealRow,
+  input: Partial<DealRow> & { run?: Parameters<typeof retain>[1] },
+  close = false,
+) {
+  const { run, ...changes } = input;
   const p = principal(res);
   const outcome = await db
     .transaction(
@@ -175,24 +188,31 @@ async function save(req: Request, res: Response, base: DealRow, changes: Partial
           last &&
           last.action !== "return"
         ) {
-          await tx
-            .insert(signaturesTable)
-            .values({
-              id: randomUUID(),
-              firm: p.firm,
-              dealId: current.id,
-              action: "return",
-              actor: p.email,
-              role: p.role,
-              revision: before.revision,
-              note: "Deal marked Passed. Fresh submission required on reactivation.",
-            });
+          await tx.insert(signaturesTable).values({
+            id: randomUUID(),
+            firm: p.firm,
+            dealId: current.id,
+            action: "return",
+            actor: p.email,
+            role: p.role,
+            revision: before.revision,
+            note: "Deal marked Passed. Fresh submission required on reactivation.",
+          });
         }
         const candidate = { ...current, stage: before.stage, ...changes };
         const after = await committeeCase(tx, candidate, p);
         if (changes.buyBoxId && !after.box) return "The buy box changed. Refresh before saving.";
         if (close && (candidate.spec.deal as Obj)?.build_date !== today()) return "Re-run underwriting before closing.";
         const canClose = close && approvalIsCurrent(after);
+        await retain(tx, run);
+        if (canClose) {
+          await verifiedId(tx, candidate);
+          const approvedRunId = last?.workbookId;
+          if (!approvedRunId)
+            throw new SpecError(["No archived approval workbook. Resubmit and obtain fresh signatures before closing."]);
+          await archive(tx, current, approvedRunId);
+          changes.results = { ...candidate.results, approvedRunId };
+        }
         if (changes.spec && before.revision !== after.revision) changes.review = null;
         const [row] = await tx
           .update(dealsTable)
@@ -225,7 +245,7 @@ router.patch("/deals/:id", async (req, res) => {
     const refresh = (deal.spec.deal as Obj)?.build_date !== today();
     if (refresh && !approvalIsCurrent(await committeeCase(db, deal, principal(res))))
       return void res.status(409).json({ error: "Refresh and obtain current committee approval." });
-    return save(req, res, deal, refresh ? await prepare(deal.spec) : {}, true);
+    return save(req, res, deal, refresh ? await prepare(deal.spec, deal.firm, deal.id, deal) : {}, true);
   }
   const changes: Partial<DealRow> = {};
   if (stage) changes.stage = stage;
@@ -251,7 +271,7 @@ router.patch("/deals/:id", async (req, res) => {
     changes.buyBoxId = buyBoxId;
   }
   if (spec) {
-    const next = await prepare(spec as Obj);
+    const next = await prepare(spec as Obj, deal.firm, deal.id, deal);
     Object.assign(changes, next, { name: String(next.spec.deal.deal_name || deal.name).slice(0, 160) });
   }
   await save(req, res, deal, changes);
@@ -281,8 +301,7 @@ router.post("/deals/:id/underwrite", async (req, res) => {
     res.status(409).json(CLOSED);
     return;
   }
-  const { spec, results } = await prepare(deal.spec);
-  await save(req, res, deal, { spec, results });
+  await save(req, res, deal, await prepare(deal.spec, deal.firm, deal.id, deal, true));
 });
 
 router.get("/deals/:id/workbook", async (req, res) => {
@@ -292,15 +311,14 @@ router.get("/deals/:id/workbook", async (req, res) => {
     res.status(409).json({ error: "Underwrite the deal before exporting." });
     return;
   }
-  inspectInputs(deal.spec, true, deal.stage === "closed");
-  const { results, workbook } = await underwrite(omitNullFields(deal.spec));
-  // The skill's rule: a workbook that fails quality control is never delivered.
-  if ((results.qc as Obj).status === "FAIL") {
-    res.status(409).json({ error: "The workbook failed quality control and cannot be delivered." });
-    return;
-  }
-  const file = `${deal.name.replace(/[^A-Za-z0-9]+/g, "_").slice(0, 80) || "Deal"}_LIHTC_Model_${today().replaceAll("-", "")}.xlsx`;
-  res.attachment(file).send(workbook);
+  if ((deal.results.qc as Obj)?.status === "FAIL")
+    return void res.status(409).json({ error: "The workbook failed quality control and cannot be delivered." });
+  if (!deal.results.runId) inspectInputs(deal.spec, true, deal.stage === "closed");
+  const closing = deal.stage === "closed" && req.query.version === "closing";
+  const { bytes, day, legacy } = await download(deal, closing);
+  res.set("X-Workbook-Origin", legacy ? "reconstruction" : "verified");
+  const file = `${deal.name.replace(/[^A-Za-z0-9]+/g, "_").slice(0, 80) || "Deal"}_LIHTC_Model_${legacy ? "RECONSTRUCTION_" : closing ? "CLOSING_" : deal.results.approvedRunId ? "APPROVED_" : ""}${day.replaceAll("-", "")}.xlsx`;
+  res.attachment(file).send(bytes);
 });
 
 router.post("/deals/:id/analyst", async (req, res) => {

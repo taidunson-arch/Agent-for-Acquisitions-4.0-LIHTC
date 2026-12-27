@@ -31,6 +31,7 @@ export function blockers(deal: DealRow, box?: BuyBoxRow): string[] {
   const h = results.headline as Obj;
   const out: string[] = [];
   if (results.qc.status === "FAIL") out.push("The workbook failed quality control.");
+  else if (!results.runId) out.push("Re-run to archive the checked workbook before approval.");
   if (diligence(deal).some((x) => !x.done)) out.push("Complete all required diligence items.");
   if (deal.buyBoxId && !box) out.push("Choose an available buy box or clear the assignment.");
   if (results.tests.some((t: Obj) => /^D[0-9]/.test(t.id) && t.status === "FAIL"))
@@ -64,6 +65,7 @@ export function fingerprint(deal: DealRow, box?: BuyBoxRow) {
     buyBoxId: deal.buyBoxId,
     headline,
     qc: results?.qc.status,
+    verifiedWorkbook: !!results?.runId,
     tests: results?.tests.map((t: Obj) => [t.id, t.status]),
     box: box && { ...box, isDefault: undefined },
   };

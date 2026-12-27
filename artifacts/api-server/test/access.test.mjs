@@ -453,10 +453,11 @@ describe("signed case consistency", () => {
   test("legacy closed workbook can export without weakening new writes", async () => {
     const d = await create(sample());
     await db.query(
-      `update lihtc_deals set stage='closed',spec=jsonb_set(spec,'{verdict_override_reason}','"test"') where id=$1`,
+      `update lihtc_deals set stage='closed',results=results-'runId',spec=jsonb_set(jsonb_set(spec,'{verdict_override_reason}','"test"'),'{credit,applicable_pct_acq}','null') where id=$1`,
       [d.id],
     );
     const r = await fetch(base + `/deals/${d.id}/workbook`, { headers: { "x-test-user": who.analyst } });
+    assert.equal(r.headers.get("X-Workbook-Origin"),"reconstruction");
     assert.equal(r.status, 200);
     assert.equal(
       Buffer.from(await r.arrayBuffer())
@@ -529,4 +530,54 @@ describe("signed case consistency", () => {
     assert.equal(rerun.stage, "due_diligence");
     assert.equal((await get(`${path}/committee`)).events.length, 6);
   });
+});
+
+test("verified Excel reuse, labels, scope, invalidation and signed bytes", async () => {
+  const d = await approvable(),
+    path = `/deals/${d.id}`;
+  const download = async () => {
+    const r = await fetch(base + path + "/workbook", { headers: { "x-test-user": who.analyst } });
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get("X-Workbook-Origin"), "verified");
+    return Buffer.from(await r.arrayBuffer());
+  };
+  const first = await download();
+  const same = await expect(200, "analyst", "PATCH", path, { spec: d.spec });
+  assert.equal(same.results.runId, d.results.runId);
+  assert.ok(first.equals(await download()));
+  await expect(404, "rival", "GET", path + "/workbook");
+  d.spec.deal.analyst = "Revised & checked";
+  const edited = await expect(200, "analyst", "PATCH", path, { spec: d.spec });
+  assert.notEqual(edited.results.runId, d.results.runId);
+  assert.deepEqual(edited.results.headline, d.results.headline);
+  const checked = await download();
+  execFileSync(
+    "python3",
+    [
+      "-c",
+      `import io,sys,openpyxl
+wb=openpyxl.load_workbook(io.BytesIO(sys.stdin.buffer.read()),data_only=True)
+assert wb['02_Inputs']['C33'].value=='Revised & checked'
+assert wb['01_Summary']['A2'].value.endswith('Revised & checked')
+assert wb['18_Assumptions_Vintage']['C14'].value=='Revised & checked'`,
+    ],
+    { input: checked },
+  );
+  await db.query("update lihtc_workbooks set version='past' where id=$1", [edited.results.runId]);
+  const fresh = await expect(200, "analyst", "PATCH", path, { spec: edited.spec });
+  assert.notEqual(fresh.results.runId, edited.results.runId);
+  const original = await download();
+  await approve(d.id);
+  const rerun = await expect(200, "analyst", "POST", path + "/underwrite");
+  assert.notEqual(rerun.results.runId, fresh.results.runId);
+  const latest = await download();
+  const closed = await expect(200, "approver", "PATCH", path, { stage: "closed" });
+  assert.equal(closed.results.approvedRunId, fresh.results.runId);
+  assert.equal(closed.results.runId, rerun.results.runId);
+  await db.query("update lihtc_workbooks set version='older' where deal_id=$1", [d.id]);
+  assert.ok(original.equals(await download()));
+  const closing = await fetch(base + path + "/workbook?version=closing", { headers: { "x-test-user": who.analyst } });
+  assert.ok(latest.equals(Buffer.from(await closing.arrayBuffer())));
+  await db.query("update lihtc_workbooks set payload='AAAA' where id=$1", [fresh.results.runId]);
+  await expect(409, "analyst", "GET", path + "/workbook");
 });

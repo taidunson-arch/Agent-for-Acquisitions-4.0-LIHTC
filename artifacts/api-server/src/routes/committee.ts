@@ -3,6 +3,7 @@ import { SignCommitteeBody } from "@workspace/api-zod";
 import { db, dealsTable, signaturesTable, type DealRow } from "@workspace/db";
 import { and, desc, eq } from "drizzle-orm";
 import { Router, type IRouter, type Request, type Response } from "express";
+import { verifiedId } from "../lib/workbooks";
 import { principal } from "../lib/access";
 import { committeeCase, eligible, register, diligence, exception, nextVersion, isConflict } from "../lib/committee";
 
@@ -71,6 +72,7 @@ router.post("/deals/:id/committee", async (req, res) => {
           action,
           actor: p.email,
           role: p.role,
+          workbookId: action === "approve" ? await verifiedId(tx, deal) : null,
           note: note.trim() + (accepting ? `\n[Accepted analyst override: ${deal.spec.verdict_override}]` : ""),
           revision,
           snapshot:
