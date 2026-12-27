@@ -1,0 +1,168 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API specification
+servers:
+  - url: /api
+    description: Base API path
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      responses:
+        "200": { description: Healthy, content: { application/json: { schema: { $ref: "#/components/schemas/HealthStatus" } } } }
+  /templates:
+    get:
+      operationId: listTemplates
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Template" } } } } }
+  /deals:
+    get:
+      operationId: listDeals
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Deal" } } } } }
+    post:
+      operationId: createDeal
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/DealInput" } } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Deal" } } } }
+  /deals/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    get:
+      operationId: getDeal
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Deal" } } } }
+    patch:
+      operationId: updateDeal
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/DealUpdate" } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Deal" } } } }
+    delete:
+      operationId: deleteDeal
+      responses:
+        "204": { description: Deleted }
+  /deals/{id}/underwrite:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    post:
+      operationId: underwriteDeal
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Deal" } } } }
+  /deals/{id}/analyst:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    post:
+      operationId: reviewDeal
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Deal" } } } }
+  /intake:
+    post:
+      operationId: extractIntake
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/IntakeInput" } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/IntakeDraft" } } } }
+  /buy-boxes:
+    get:
+      operationId: listBuyBoxes
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/BuyBox" } } } } }
+    post:
+      operationId: createBuyBox
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/BuyBoxInput" } } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/BuyBox" } } } }
+  /buy-boxes/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    delete:
+      operationId: deleteBuyBox
+      responses:
+        "204": { description: Deleted }
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties: { status: { type: string } }
+      required: [status]
+    Template:
+      type: object
+      required: [id, name, dealType, units]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        dealType: { type: string }
+        units: { type: integer }
+    ChecklistItem:
+      type: object
+      required: [id, title, category, done]
+      properties:
+        id: { type: string, maxLength: 80 }
+        title: { type: string, maxLength: 300 }
+        category: { type: string, maxLength: 80 }
+        done: { type: boolean }
+    Deal:
+      type: object
+      required: [id, name, stage, spec, checklist, updatedAt]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        stage: { type: string }
+        buyBoxId: { type: ["string", "null"] }
+        spec: { type: object, additionalProperties: true }
+        results: { type: ["object", "null"], additionalProperties: true }
+        checklist: { type: array, items: { $ref: "#/components/schemas/ChecklistItem" } }
+        review: { type: ["string", "null"] }
+        updatedAt: { type: string }
+    DealInput:
+      type: object
+      properties:
+        name: { type: string, maxLength: 160 }
+        templateId: { type: string }
+        spec: { type: object, additionalProperties: true }
+    DealUpdate:
+      type: object
+      properties:
+        stage: { type: string, enum: [intake, screening, underwriting, loi, due_diligence, ic_approved, closed, passed] }
+        buyBoxId: { type: ["string", "null"] }
+        spec: { type: object, additionalProperties: true }
+        checklist: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/ChecklistItem" } }
+    IntakeInput:
+      type: object
+      required: [documents]
+      properties:
+        documents:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items: { $ref: "#/components/schemas/IntakeDocument" }
+    IntakeDocument:
+      type: object
+      required: [fileName, text]
+      properties:
+        fileName: { type: string, maxLength: 255 }
+        text: { type: string, maxLength: 400000 }
+    IntakeDraft:
+      type: object
+      required: [spec, missing, warnings]
+      properties:
+        spec: { type: object, additionalProperties: true }
+        missing: { type: array, items: { type: string } }
+        warnings: { type: array, items: { type: string } }
+    BuyBoxInput:
+      type: object
+      required: [name, minDcr, maxDeferredFeePct, maxTdcPerUnit, minLpIrrPct]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        minDcr: { type: number, minimum: 0 }
+        maxDeferredFeePct: { type: number, minimum: 0 }
+        maxTdcPerUnit: { type: number, minimum: 0 }
+        minLpIrrPct: { type: number }
+    BuyBox:
+      type: object
+      required: [id, name, minDcr, maxDeferredFeePct, maxTdcPerUnit, minLpIrrPct]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        minDcr: { type: number }
+        maxDeferredFeePct: { type: number }
+        maxTdcPerUnit: { type: number }
+        minLpIrrPct: { type: number }
