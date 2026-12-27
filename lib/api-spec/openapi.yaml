@@ -61,6 +61,37 @@ paths:
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/IntakeInput" } } } }
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/IntakeDraft" } } } }
+  /access:
+    get:
+      operationId: getAccess
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Access" } } } }
+  /team:
+    get:
+      operationId: getTeam
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Team" } } } }
+    post:
+      operationId: setMember
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/MemberInput" } } } }
+      responses:
+        "204": { description: Saved }
+  /committee:
+    get:
+      operationId: listCommittee
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/CommitteeItem" } } } } }
+  /deals/{id}/committee:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    get:
+      operationId: getCommitteeCase
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/CommitteeCase" } } } }
+    post:
+      operationId: signCommittee
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/SignatureInput" } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/CommitteeCase" } } } }
   /buy-boxes:
     get:
       operationId: listBuyBoxes
@@ -166,3 +197,76 @@ components:
         maxDeferredFeePct: { type: number }
         maxTdcPerUnit: { type: number }
         minLpIrrPct: { type: number }
+    Access:
+      type: object
+      required: [email, firm, role]
+      properties:
+        email: { type: string }
+        firm: { type: string }
+        role: { type: string, enum: [viewer, analyst, reviewer, approver, admin] }
+    Member:
+      type: object
+      required: [id, email, role, active]
+      properties:
+        id: { type: string }
+        email: { type: string }
+        role: { type: string }
+        active: { type: boolean }
+    MemberInput:
+      type: object
+      required: [email, role]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        role: { type: string, enum: [viewer, analyst, reviewer, approver, admin, removed] }
+    Activity:
+      type: object
+      required: [id, actor, action, details, at]
+      properties:
+        id: { type: string }
+        actor: { type: string }
+        action: { type: string }
+        details: { type: string }
+        at: { type: string }
+    Team:
+      type: object
+      required: [members, activity]
+      properties:
+        members: { type: array, items: { $ref: "#/components/schemas/Member" } }
+        activity: { type: array, items: { $ref: "#/components/schemas/Activity" } }
+    CommitteeItem:
+      type: object
+      required: [dealId, name, stage, status]
+      properties:
+        dealId: { type: string }
+        name: { type: string }
+        stage: { type: string }
+        status: { type: string }
+    Signature:
+      type: object
+      required: [id, action, actor, role, note, revision, at]
+      properties:
+        id: { type: string }
+        action: { type: string }
+        actor: { type: string }
+        role: { type: string }
+        note: { type: string }
+        revision: { type: string }
+        at: { type: string }
+        snapshot: { type: ["object", "null"], additionalProperties: true }
+    CommitteeCase:
+      type: object
+      required: [revision, status, blocks, allowed, events]
+      properties:
+        revision: { type: string }
+        status: { type: string }
+        blocks: { type: array, items: { type: string } }
+        allowed: { type: array, items: { type: string, enum: [submit, review, approve, return] } }
+        events: { type: array, items: { $ref: "#/components/schemas/Signature" } }
+    SignatureInput:
+      type: object
+      required: [action, revision, last, note]
+      properties:
+        action: { type: string, enum: [submit, review, approve, return] }
+        revision: { type: string }
+        last: { type: string }
+        note: { type: string, minLength: 1, maxLength: 4000 }

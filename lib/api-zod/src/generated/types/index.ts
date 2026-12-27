@@ -6,9 +6,15 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './access';
+export * from './accessRole';
+export * from './activity';
 export * from './buyBox';
 export * from './buyBoxInput';
 export * from './checklistItem';
+export * from './committeeCase';
+export * from './committeeCaseAllowedItem';
+export * from './committeeItem';
 export * from './deal';
 export * from './dealInput';
 export * from './dealInputSpec';
@@ -22,4 +28,12 @@ export * from './intakeDocument';
 export * from './intakeDraft';
 export * from './intakeDraftSpec';
 export * from './intakeInput';
+export * from './member';
+export * from './memberInput';
+export * from './memberInputRole';
+export * from './signature';
+export * from './signatureInput';
+export * from './signatureInputAction';
+export * from './signatureSnapshot';
+export * from './team';
 export * from './template';

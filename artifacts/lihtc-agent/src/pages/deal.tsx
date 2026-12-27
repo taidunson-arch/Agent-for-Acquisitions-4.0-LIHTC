@@ -6,6 +6,7 @@ import {
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useParams } from "wouter";
+import { CommitteeTab } from "@/components/deal/committee";
 import { Inputs } from "@/components/deal/inputs";
 import { Compliance, ProForma, Risk, Sources, Summary } from "@/components/deal/results";
 import { PageHead } from "@/components/shell";
@@ -13,9 +14,10 @@ import { Btn, ErrorState, Section, Sk, Verdict } from "@/components/ui-kit";
 import { useToast } from "@/hooks/use-toast";
 import { fit, head, type Any } from "@/lib/deal";
 import { errorText, STAGES, STAGE_LABEL, TYPE_LABEL } from "@/lib/fmt";
+import { useAccess } from "@/lib/identity";
 import { METRICS } from "@/lib/metrics";
 
-const TABS = ["Summary", "Compliance", "Sources", "Pro forma", "Scenarios", "Inputs", "Diligence", "Analyst"];
+const TABS = ["Summary", "Compliance", "Sources", "Pro forma", "Scenarios", "Inputs", "Diligence", "Analyst", "Committee"];
 
 export default function DealPage() {
   const { id } = useParams<{ id: string }>();
@@ -29,7 +31,11 @@ function Workbench({ deal }: { deal: Deal }) {
   const client = useQueryClient();
   const { toast } = useToast();
   const [, go] = useLocation();
-  const [tab, setTab] = useState(deal.results ? "Summary" : "Inputs");
+  const me = useAccess();
+  const closed = deal.stage === "closed";
+  const canEdit = me.canEdit && !closed;
+  const asked = new URLSearchParams(window.location.search).get("tab");
+  const [tab, setTab] = useState(asked && TABS.includes(asked) ? asked : deal.results || !canEdit ? "Summary" : "Inputs");
   const [exporting, setExporting] = useState(false);
   const boxes = useListBuyBoxes();
   const update = useUpdateDeal();
@@ -72,23 +78,23 @@ function Workbench({ deal }: { deal: Deal }) {
         action={
           <div className="flex flex-wrap gap-2 items-center">
             <Verdict size="lg" v={r ? h.VERDICT : "Draft"} />
-            <Btn variant="line" disabled={run.isPending} onClick={() => run.mutate({ id: deal.id }, { onSuccess: store, onError: fail("Underwriting failed") })}>{run.isPending ? "Underwriting…" : "Re-run"}</Btn>
+            {canEdit && <Btn variant="line" disabled={run.isPending} onClick={() => run.mutate({ id: deal.id }, { onSuccess: store, onError: fail("Underwriting failed") })}>{run.isPending ? "Underwriting…" : "Re-run"}</Btn>}
             <Btn disabled={!r || exporting || r.qc.status === "FAIL"} onClick={download}>{exporting ? "Building…" : "Excel model"}</Btn>
             <Btn variant="line" disabled={!r || r.qc.status === "FAIL"} onClick={() => window.print()}>Print IC memo</Btn>
           </div>
         } />
       <div className="flex flex-wrap gap-3 items-center mb-4 text-sm">
-        <label>Stage <select className="field !w-auto ml-1" value={deal.stage} onChange={(e) => patch({ stage: e.target.value as DealUpdate["stage"] })}>
-          {STAGES.map((s) => <option key={s} value={s}>{STAGE_LABEL[s]}</option>)}
+        <label>Stage <select className="field !w-auto ml-1" value={deal.stage} disabled={closed || !(me.canEdit || (me.role === "approver" && deal.stage === "ic_approved"))} onChange={(e) => patch({ stage: e.target.value as DealUpdate["stage"] })}>
+          {STAGES.filter((s) => s === deal.stage || (s === "closed" ? me.role === "approver" && deal.stage === "ic_approved" : me.canEdit && s !== "ic_approved")).map((s) => <option key={s} value={s}>{STAGE_LABEL[s]}</option>)}
         </select></label>
-        <label>Buy box <select className="field !w-auto ml-1" value={deal.buyBoxId ?? ""} onChange={(e) => patch({ buyBoxId: e.target.value || null })}>
+        <label>Buy box <select className="field !w-auto ml-1" value={deal.buyBoxId ?? ""} disabled={!canEdit} onChange={(e) => patch({ buyBoxId: e.target.value || null })}>
           <option value="">None</option>
           {boxes.data?.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
         </select></label>
-        <Btn variant="ghost" className="ml-auto" onClick={() => confirm(`Permanently delete ${deal.name}?`) && remove.mutate({ id: deal.id }, {
+        {me.isAdmin && !closed && <Btn variant="ghost" className="ml-auto" onClick={() => confirm(`Permanently delete ${deal.name}?`) && remove.mutate({ id: deal.id }, {
           onSuccess: () => { client.invalidateQueries({ queryKey: getListDealsQueryKey() }); go("/pipeline"); },
           onError: fail("Not deleted"),
-        })}>Delete deal</Btn>
+        })}>Delete deal</Btn>}
       </div>
       {!!box && !!r && (
         <div className="panel p-3 mb-4 flex flex-wrap gap-4 text-sm">
@@ -108,17 +114,19 @@ function Workbench({ deal }: { deal: Deal }) {
             className={`px-4 py-2 font-mono text-[11px] uppercase tracking-wider ${tab === t ? "bg-ink text-card" : "hover:bg-muted"}`}>{t}</button>
         ))}
       </div>
-      {tab === "Inputs" ? (
+      {tab === "Committee" ? <CommitteeTab deal={deal} /> : tab === "Inputs" ? (
+        <fieldset disabled={!canEdit} className="min-w-0">
         <Inputs spec={deal.spec as Any} saving={update.isPending}
           onSave={(spec) => patch({ spec }, (d) => {
             toast({ title: d.results ? "Saved and underwritten" : "Saved. More inputs are needed to underwrite." });
             if (d.results) setTab("Summary");
           })} />
+        </fieldset>
       ) : tab === "Diligence" ? (
         <Section title="Diligence checklist" kicker={`${deal.checklist.filter((c) => c.done).length} of ${deal.checklist.length}`}>
           {deal.checklist.map((c) => (
             <label key={c.id} className="flex gap-3 items-center px-4 py-3 border-b border-border text-sm">
-              <input type="checkbox" checked={c.done} disabled={update.isPending}
+              <input type="checkbox" checked={c.done} disabled={!canEdit || update.isPending}
                 onChange={() => patch({ checklist: deal.checklist.map((x) => (x.id === c.id ? { ...x, done: !x.done } : x)) })} />
               <span className="eyebrow w-20">{c.category}</span>
               <span className={c.done ? "line-through text-muted-foreground" : ""}>{c.title}</span>
@@ -130,7 +138,7 @@ function Workbench({ deal }: { deal: Deal }) {
       ) : tab === "Summary" ? <Summary r={r} /> : tab === "Compliance" ? <Compliance r={r} /> : tab === "Sources" ? <Sources r={r} />
         : tab === "Pro forma" ? <ProForma r={r} /> : tab === "Scenarios" ? <Risk r={r} /> : (
           <Section title="Analyst review" kicker="AI commentary on the model's numbers"
-            action={<Btn disabled={review.isPending} onClick={() => review.mutate({ id: deal.id }, { onSuccess: store, onError: fail("Review failed") })}>{review.isPending ? "Reviewing…" : deal.review ? "Run again" : "Request review"}</Btn>}>
+            action={canEdit && <Btn disabled={review.isPending} onClick={() => review.mutate({ id: deal.id }, { onSuccess: store, onError: fail("Review failed") })}>{review.isPending ? "Reviewing…" : deal.review ? "Run again" : "Request review"}</Btn>}>
             <div className="p-4 whitespace-pre-wrap font-editorial text-[16px] leading-relaxed">{deal.review ?? "No review yet. The analyst explains the verdict and open items; it cannot change any number."}</div>
           </Section>
         )}

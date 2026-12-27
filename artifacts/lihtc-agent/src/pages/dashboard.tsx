@@ -3,10 +3,12 @@ import { Link } from "wouter";
 import { PageHead } from "@/components/shell";
 import { Btn, Empty, ErrorState, Section, Sk, Stat, Verdict } from "@/components/ui-kit";
 import { head } from "@/lib/deal";
+import { useAccess } from "@/lib/identity";
 import { num, STAGES, STAGE_LABEL, usd } from "@/lib/fmt";
 
 export default function Dashboard() {
   const q = useListDeals();
+  const { canEdit, isViewer } = useAccess();
   if (q.isLoading) return <Sk className="h-64" />;
   if (q.isError) return <ErrorState onRetry={() => q.refetch()} />;
   const deals = q.data ?? [];
@@ -27,13 +29,13 @@ export default function Dashboard() {
       {!deals.length ? (
         <div className="panel">
           <Empty title="No deals yet" body="Load a sample deal or upload a deal package to run your first underwrite."
-            action={<div className="flex gap-2"><Link href="/pipeline"><Btn>Open pipeline</Btn></Link><Link href="/intake"><Btn variant="line">Upload package</Btn></Link></div>} />
+            action={canEdit && <div className="flex gap-2"><Link href="/pipeline"><Btn>Open pipeline</Btn></Link><Link href="/intake"><Btn variant="line">Upload package</Btn></Link></div>} />
         </div>
       ) : (
         <div className="grid lg:grid-cols-[2fr_1fr] gap-6">
           <Section title="Needs attention" kicker={`${attention.length} deals`}>
             {attention.map((d) => (
-              <Link key={d.id} href={`/deals/${d.id}`} className="flex items-center justify-between gap-3 px-4 py-3 border-b border-border hover:bg-muted">
+              <Link key={d.id} href={isViewer ? "/pipeline" : `/deals/${d.id}`} className="flex items-center justify-between gap-3 px-4 py-3 border-b border-border hover:bg-muted">
                 <div className="min-w-0">
                   <div className="font-semibold truncate">{d.name}</div>
                   <div className="font-mono text-[10px] uppercase text-muted-foreground">

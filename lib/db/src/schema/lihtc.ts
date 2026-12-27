@@ -13,7 +13,7 @@ export const dealsTable = pgTable(
   "lihtc_deals",
   {
     id: text("id").primaryKey(),
-    owner: text("owner").notNull(),
+    firm: text("owner").notNull(),
     name: text("name").notNull(),
     stage: text("stage").notNull().default("intake"),
     buyBoxId: text("buy_box_id"),
@@ -26,14 +26,14 @@ export const dealsTable = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
-  (t) => [index("lihtc_deals_by_owner").on(t.owner, t.updatedAt)],
+  (t) => [index("lihtc_deals_by_owner").on(t.firm, t.updatedAt)],
 );
 
 export const buyBoxesTable = pgTable(
   "lihtc_buy_boxes",
   {
     id: text("id").primaryKey(),
-    owner: text("owner").notNull(),
+    firm: text("owner").notNull(),
     name: text("name").notNull(),
     minDcr: doublePrecision("min_dcr").notNull(),
     maxDeferredFeePct: doublePrecision("max_deferred_fee_pct").notNull(),
@@ -41,8 +41,51 @@ export const buyBoxesTable = pgTable(
     minLpIrrPct: doublePrecision("min_lp_irr_pct").notNull(),
     isDefault: boolean("is_default").notNull().default(false),
   },
-  (t) => [index("lihtc_buy_boxes_by_owner").on(t.owner)],
+  (t) => [index("lihtc_buy_boxes_by_owner").on(t.firm)],
 );
 
 export type DealRow = typeof dealsTable.$inferSelect;
 export type BuyBoxRow = typeof buyBoxesTable.$inferSelect;
+
+/** Invitation-only access. A row is created by an administrator, then bound to
+ *  the account on its first sign-in with that verified email. */
+export const membersTable = pgTable("lihtc_members", {
+  id: text("id").primaryKey(),
+  firm: text("firm").notNull(),
+  email: text("email").notNull().unique(),
+  userId: text("user_id").unique(),
+  role: text("role").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const activityTable = pgTable(
+  "lihtc_activity",
+  {
+    id: text("id").primaryKey(),
+    firm: text("firm").notNull(),
+    actor: text("actor").notNull(),
+    action: text("action").notNull(),
+    details: text("details").notNull().default(""),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("lihtc_activity_by_firm").on(t.firm, t.at)],
+);
+
+/** Append-only committee register. No route updates or deletes these rows. */
+export const signaturesTable = pgTable(
+  "lihtc_signatures",
+  {
+    id: text("id").primaryKey(),
+    firm: text("firm").notNull(),
+    dealId: text("deal_id").notNull().references(() => dealsTable.id, { onDelete: "restrict" }),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+    action: text("action").notNull(),
+    actor: text("actor").notNull(),
+    role: text("role").notNull(),
+    note: text("note").notNull(),
+    revision: text("revision").notNull(),
+    /** The case exactly as submitted. */
+    snapshot: jsonb("snapshot").$type<Json>(),
+  },
+  (t) => [index("lihtc_signatures_by_deal").on(t.firm, t.dealId, t.at)],
+);

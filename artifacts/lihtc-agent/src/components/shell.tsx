@@ -1,8 +1,9 @@
 import { useClerk, useUser } from "@clerk/react";
-import { Columns3, FolderInput, LayoutGrid, ListFilter, Menu, ShieldCheck } from "lucide-react";
+import { Columns3, FolderInput, Landmark, LayoutGrid, ListFilter, Menu, ShieldCheck, Users } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { cn } from "@/lib/utils";
+import { useAccess } from "@/lib/identity";
 
 const NAV = [
   { href: "/", label: "Command", icon: LayoutGrid },
@@ -10,6 +11,8 @@ const NAV = [
   { href: "/compare", label: "Compare", icon: Columns3 },
   { href: "/buy-boxes", label: "Buy Boxes", icon: ShieldCheck },
   { href: "/intake", label: "Deal package", icon: FolderInput },
+  { href: "/committee", label: "Committee", icon: Landmark },
+  { href: "/team", label: "Team", icon: Users },
 ];
 
 export function PageHead({ kicker, title, action }: { kicker: string; title: string; action?: ReactNode }) {
@@ -29,6 +32,13 @@ export function Shell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const { signOut } = useClerk();
   const { user } = useUser();
+  const { role, canEdit, isAdmin, isViewer } = useAccess();
+  const nav = NAV.filter((n) => {
+    if (isViewer) return n.href === "/" || n.href === "/pipeline";
+    if (n.href === "/intake") return canEdit;
+    if (n.href === "/buy-boxes" || n.href === "/team") return isAdmin;
+    return true;
+  });
   return (
     <div className="min-h-[100dvh] flex bg-background">
       <aside className={cn("fixed md:sticky top-0 z-40 h-[100dvh] w-56 shrink-0 bg-sidebar text-sidebar-foreground flex flex-col border-r border-sidebar-border transition-transform md:translate-x-0", open ? "translate-x-0" : "-translate-x-full")}>
@@ -39,7 +49,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className="eyebrow !text-gold mt-1.5">LIHTC Acquisitions</div>
         </div>
         <nav className="flex-1 py-3 overflow-auto">
-          {NAV.map((n, i) => {
+          {nav.map((n, i) => {
             const active = n.href === "/" ? loc === "/" : loc.startsWith(n.href) || (n.href === "/pipeline" && loc.startsWith("/deals"));
             return (
               <Link key={n.href} href={n.href} onClick={() => setOpen(false)}
@@ -52,7 +62,8 @@ export function Shell({ children }: { children: ReactNode }) {
           })}
         </nav>
         <div className="p-5 border-t border-sidebar-border">
-          <div className="eyebrow !text-sidebar-foreground/60 truncate mb-2">{user?.primaryEmailAddress?.emailAddress}</div>
+          <div className="eyebrow !text-sidebar-foreground/60 truncate">{user?.primaryEmailAddress?.emailAddress}</div>
+          <div className="eyebrow !text-gold mb-2">{role}</div>
           <button className="underline text-sm underline-offset-4" onClick={() => signOut({ redirectUrl: import.meta.env.BASE_URL })}>Sign out</button>
         </div>
       </aside>

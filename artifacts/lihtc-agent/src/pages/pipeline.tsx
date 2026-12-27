@@ -1,16 +1,18 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { getListDealsQueryKey, useCreateDeal, useListDeals, useListTemplates, useUpdateDeal } from "@workspace/api-client-react";
+import { getListDealsQueryKey, getListTemplatesQueryKey, useCreateDeal, useListDeals, useListTemplates, useUpdateDeal } from "@workspace/api-client-react";
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { PageHead } from "@/components/shell";
 import { Btn, ErrorState, Section, Sk, Verdict } from "@/components/ui-kit";
 import { useToast } from "@/hooks/use-toast";
 import { head } from "@/lib/deal";
+import { useAccess } from "@/lib/identity";
 import { errorText, mult, num, STAGES, STAGE_LABEL, TYPE_LABEL, usd } from "@/lib/fmt";
 
 export default function Pipeline() {
   const q = useListDeals();
-  const samples = useListTemplates();
+  const { canEdit, isViewer } = useAccess();
+  const samples = useListTemplates({ query: { queryKey: getListTemplatesQueryKey(), enabled: canEdit } });
   const create = useCreateDeal();
   const update = useUpdateDeal();
   const client = useQueryClient();
@@ -32,7 +34,7 @@ export default function Pipeline() {
   return (
     <>
       <PageHead kicker="Investment desk" title="Deal pipeline" />
-      <Section title="New deal" className="mb-6">
+      {canEdit && <Section title="New deal" className="mb-6">
         <div className="p-4 flex flex-wrap gap-2 items-center">
           <input className="field !w-64" aria-label="Deal name" placeholder="Deal name" maxLength={160} value={name} onChange={(e) => setName(e.target.value)} />
           <select className="field !w-auto" aria-label="Starting point" value={template} onChange={(e) => setTemplate(e.target.value)}>
@@ -44,7 +46,7 @@ export default function Pipeline() {
           <Btn disabled={create.isPending} onClick={add}>{create.isPending ? "Underwriting…" : "Create deal"}</Btn>
           <Link href="/intake"><Btn variant="line">Upload deal package</Btn></Link>
         </div>
-      </Section>
+      </Section>}
       {q.isLoading ? <Sk className="h-48" /> : q.isError ? <ErrorState onRetry={() => q.refetch()} /> : (
         <Section title="Pipeline" kicker={`${q.data?.length ?? 0} deals`}>
           <div className="overflow-auto">
@@ -53,20 +55,22 @@ export default function Pipeline() {
               <tbody>
                 {q.data?.map((d) => (
                   <tr key={d.id}>
-                    <td><Link className="underline font-semibold" href={`/deals/${d.id}`}>{d.name}</Link></td>
+                    <td>{isViewer ? <b>{d.name}</b> : <Link className="underline font-semibold" href={`/deals/${d.id}`}>{d.name}</Link>}</td>
                     <td>{TYPE_LABEL[(d.spec as any).deal?.deal_type] ?? "—"}</td>
                     <td>{num((d.spec as any).deal?.total_units)}</td>
                     <td>{usd(head(d).TDC_TOTAL, true)}</td>
                     <td>{usd(head(d).ANNUAL_CREDIT, true)}</td>
                     <td>{mult(head(d).DCR_MIN)}</td>
                     <td>
+                      {!canEdit || d.stage === "closed" ? STAGE_LABEL[d.stage] : (
                       <select className="field !w-auto !py-1" aria-label={`Stage for ${d.name}`} value={d.stage}
                         onChange={(e) => update.mutate({ id: d.id, data: { stage: e.target.value as any } }, {
                           onSuccess: () => client.invalidateQueries({ queryKey: getListDealsQueryKey() }),
                           onError: (err) => toast({ title: errorText(err), variant: "destructive" }),
                         })}>
-                        {STAGES.map((s) => <option key={s} value={s}>{STAGE_LABEL[s]}</option>)}
+                        {STAGES.filter((s) => s === d.stage || (s !== "ic_approved" && s !== "closed")).map((s) => <option key={s} value={s}>{STAGE_LABEL[s]}</option>)}
                       </select>
+                      )}
                     </td>
                     <td><Verdict v={d.results ? head(d).VERDICT : "Draft"} /></td>
                   </tr>
