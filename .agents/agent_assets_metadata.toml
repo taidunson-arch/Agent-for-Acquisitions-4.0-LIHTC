@@ -1,0 +1,74 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "gGMh3FzdGQeFyEoVfU0xd"
+uri = "file://.local/outputs/Veranda-IC-Deck.pdf"
+type = "pdf"
+title = "Veranda IC Deck (PDF)"
+description = "Investment Committee deck for The Veranda at North Hills, 7 slides."
+logical_id = "b81f3181-2c9e-499c-a313-822525498042"
+content_hash = "sha256:07fa0ff651b5f24d8d6aace8a49109b1d8fbb53fc91bb287120a8d37cf0e1cfe"
+size = 1709103
+mtime_ms = 1798160931626
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:81fba206-80eb-40f9-a6fc-4fc5a61282d2/b81f3181-2c9e-499c-a313-822525498042/bf1922f1-67ac-43b8-b8d4-cab855315165"
+storage_version_token = "1798160977339973"
+content_type = "application/pdf"
+
+[[outputs]]
+id = "g6ex6bYX9aSTScT2c86KG"
+uri = "file://.local/outputs/Veranda-IC-Deck.pptx"
+type = "slides"
+title = "Veranda IC Deck (PPTX)"
+description = "Investment Committee deck for The Veranda at North Hills, 7 slides."
+logical_id = "31a0efad-4925-4ef0-b0b3-8a1feb57a062"
+content_hash = "sha256:90b250f5a8752cbe3e537fd7e3c1fbf32b3050adca1523c4e01a3bd03f9a16b1"
+size = 2056552
+mtime_ms = 1798160933646
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:81fba206-80eb-40f9-a6fc-4fc5a61282d2/31a0efad-4925-4ef0-b0b3-8a1feb57a062/46002c66-96cd-4b46-8876-f94873b24450"
+storage_version_token = "1798160977962536"
+content_type = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+
+[[outputs]]
+id = "280Iu1vBq_WADZdP3X0BS"
+uri = "file://artifacts/acq-film/public/audio/bg_music.mp3"
+type = "audio"
+title = "background music"
+description = "Generated music: Restrained cinematic minimal instrumental scoring a premium financial case-study film. Felt piano ostinato, low pizzicato strings, dry clock-like ticking percussion, soft sub pulse, …"
+logical_id = "92f73be1-bab0-4a2e-b56b-52853e906978"
+
+[[outputs]]
+id = "ooN7tZXSsuIfE1Z0WjdmQ"
+uri = "file://docs/ACQ-audit.html"
+type = "html"
+title = "ACQ/4.0 audit closeout"
+description = "All 29 numbered findings, before-and-after results for 21 workloads, and verification limits."
+logical_id = "55221885-7180-4854-a73e-983fd3c002c4"
+content_hash = "sha256:e6ee90e62d4fc6b3bd2ad43224f80df1fb87a56416c8527bf9cc7102b3d11d29"
+size = 11690
+mtime_ms = 1798179046165
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:81fba206-80eb-40f9-a6fc-4fc5a61282d2/55221885-7180-4854-a73e-983fd3c002c4/02b16c93-a659-43e3-81c4-266030c774da"
+storage_version_token = "1798179055282525"
+content_type = "text/html"
+
+[[outputs]]
+id = "0z40P16KB5rDHAQEllYOu"
+uri = "file://artifacts/acq4-film/public/audio/bg_music.mp3"
+type = "audio"
+title = "background music"
+description = "Generated music: Instrumental background music for a confident, intelligent brand film about real estate investment. Exactly 100 BPM, 4/4, starts immediately on the downbeat with no fade in. Dry pizz…"
+logical_id = "38b34d0c-9a95-41af-9f8f-5bd0f3670236"
+
+[[outputs]]
+id = "fZPs_CJzjRKs1u_0CqDrj"
+uri = "file://artifacts/acquisitions-agent/public/user-guide.html"
+type = "html"
+title = "Agent for Acquisitions 4.0 — User Guide"
+description = "Offline guide with ten sections, a worked offer example, committee instructions and a print-friendly layout."
+logical_id = "9701093e-e7b1-4090-9f90-365b2f1e72bf"
+content_hash = "sha256:183a9d06a5a37616feb8d63fec2d0e399bfac08b85b426bb0f4befeca4796415"
+size = 28101
+mtime_ms = 1798334768342
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:81fba206-80eb-40f9-a6fc-4fc5a61282d2/9701093e-e7b1-4090-9f90-365b2f1e72bf/022a6228-7675-421b-bfa7-1598a5d69f14"
+storage_version_token = "1798334790778547"
+content_type = "text/html"

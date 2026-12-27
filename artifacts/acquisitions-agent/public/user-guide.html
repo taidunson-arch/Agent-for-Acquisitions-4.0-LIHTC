@@ -1,0 +1,773 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" href="data:," />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>User guide | Agent for Acquisitions 4.0</title>
+    <meta
+      name="description"
+      content="How to screen a property, verify a broker package, calculate a bid and take a deal through investment committee review in ACQ/4.0."
+    />
+    <meta
+      property="og:title"
+      content="Agent for Acquisitions 4.0 · User guide"
+    />
+    <meta
+      property="og:description"
+      content="A practical guide for acquisitions teams, from intake to closing."
+    />
+    <meta property="og:type" content="article" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-padding-top: 20px;
+      }
+      body {
+        margin: 0;
+        background: #f8f6ef;
+        color: #26241e;
+        font:
+          17px/1.6 system-ui,
+          sans-serif;
+      }
+      header {
+        background: #22211c;
+        color: #fffdf7;
+      }
+      header div,
+      main {
+        width: min(1140px, 90%);
+        margin: auto;
+      }
+      header div {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 22px 0;
+        gap: 20px;
+        flex-wrap: wrap;
+      }
+      header b {
+        font:
+          700 24px Arial,
+          sans-serif;
+        letter-spacing: -1px;
+      }
+      header span {
+        color: #dfc380;
+      }
+      button,
+      header a {
+        background: none;
+        border: 1px solid #bda77c;
+        color: inherit;
+        font: 14px system-ui;
+        padding: 9px 14px;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-block;
+      }
+      header a:hover,
+      button:hover {
+        background: #47412e;
+      }
+      main {
+        display: grid;
+        grid-template-columns: 230px minmax(0, 1fr);
+        gap: 7%;
+        align-items: start;
+        padding: 48px 0 90px;
+      }
+      nav {
+        position: sticky;
+        top: 24px;
+        max-height: 90vh;
+        overflow: auto;
+      }
+      nav a {
+        display: block;
+        border-bottom: 1px solid #d4cfbf;
+        padding: 10px 0;
+        font-size: 15px;
+        text-decoration: none;
+      }
+      nav a:hover,
+      nav a:focus {
+        color: #835419;
+        text-decoration: underline;
+      }
+      a {
+        color: inherit;
+        text-underline-offset: 3px;
+      }
+      article {
+        max-width: 760px;
+      }
+      small,
+      nav strong {
+        display: block;
+        font: 600 12px/1.5 monospace;
+        color: #77551f;
+        letter-spacing: 1.5px;
+        text-transform: uppercase;
+      }
+      h1,
+      h2,
+      h3 {
+        line-height: 1.1;
+        letter-spacing: -0.04em;
+        margin: 12px 0 18px;
+      }
+      h1 {
+        font-size: clamp(46px, 6vw, 80px);
+      }
+      h2 {
+        font-size: clamp(29px, 3.2vw, 40px);
+      }
+      h3 {
+        font-size: 21px;
+        margin: 26px 0 10px;
+      }
+      p,
+      ol,
+      ul,
+      dl {
+        margin: 0 0 18px;
+      }
+      ol,
+      ul {
+        padding-left: 1.4em;
+      }
+      li {
+        margin-bottom: 9px;
+      }
+      li::marker {
+        color: #77551f;
+        font-weight: bold;
+      }
+      section {
+        border-top: 1px solid #524d3e;
+        padding: 30px 0;
+        margin-top: 15px;
+      }
+      section:target small {
+        color: #873425;
+      }
+      .lead {
+        font:
+          italic 24px/1.35 Georgia,
+          serif;
+        color: #554b38;
+      }
+      aside {
+        background: #efe8d7;
+        border-left: 3px solid #927037;
+        padding: 16px 20px;
+        margin: 20px 0;
+      }
+      dt {
+        font-weight: 700;
+      }
+      dd {
+        margin: 2px 0 14px;
+      }
+      footer {
+        border-top: 1px solid;
+        padding-top: 18px;
+        font-size: 14px;
+      }
+      a:focus-visible,
+      button:focus-visible {
+        outline: 3px solid #b48231;
+        outline-offset: 2px;
+      }
+      @media (max-width: 800px) {
+        main {
+          display: block;
+          padding-top: 22px;
+        }
+        nav {
+          position: static;
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 0 16px;
+          margin-bottom: 30px;
+          max-height: none;
+        }
+        nav strong {
+          grid-column: 1/-1;
+        }
+        nav a {
+          font-size: 14px;
+        }
+        header div {
+          gap: 12px;
+        }
+        body {
+          font-size: 16px;
+        }
+      }
+      @media print {
+        @page {
+          margin: 17mm;
+        }
+        body {
+          background: white;
+          font:
+            11pt/1.42 Georgia,
+            serif;
+        }
+        header {
+          background: white;
+          color: black;
+        }
+        header div,
+        main {
+          display: block;
+          width: 100%;
+          padding: 0;
+        }
+        article {
+          max-width: none;
+        }
+        nav,
+        header section,
+        header div > div,
+        header .tools,
+        footer {
+          display: none;
+        }
+        header span {
+          color: black;
+        }
+        h1 {
+          font-size: 34pt;
+        }
+        h2 {
+          font-size: 21pt;
+        }
+        h3 {
+          font-size: 14pt;
+        }
+        h1,
+        h2,
+        h3,
+        small,
+        dt {
+          break-after: avoid;
+        }
+        aside,
+        li,
+        dd {
+          break-inside: avoid;
+        }
+        section {
+          padding: 14px 0;
+          margin: 0;
+        }
+        .lead {
+          font-size: 15pt;
+        }
+        p {
+          orphans: 3;
+          widows: 3;
+        }
+        a {
+          text-decoration: none;
+        }
+      }
+    </style>
+  </head>
+  <body id="top">
+    <header>
+      <div>
+        <b>◇ ACQ<span>/4.0</span></b
+        ><span class="tools"
+          ><a href="" download="ACQ-4.0-User-Guide.html">Download guide</a>
+          <button onclick="window.print()">Print / Save PDF</button></span
+        >
+      </div>
+    </header>
+    <main>
+      <nav aria-label="Guide contents">
+        <strong>Contents</strong> <a href="#start">01 · First deal</a
+        ><a href="#access">02 · Access &amp; roles</a
+        ><a href="#intake">03 · Broker package</a
+        ><a href="#model">04 · Underwriting</a
+        ><a href="#offer">05 · Offer calculator</a
+        ><a href="#risk">06 · Portfolio &amp; risk</a
+        ><a href="#review">07 · Committee</a
+        ><a href="#export">08 · Exports &amp; records</a
+        ><a href="#help">09 · Troubleshooting</a
+        ><a href="#terms">10 · Financial terms</a>
+      </nav>
+      <article>
+        <small>Agent for Acquisitions 4.0</small>
+        <h1>User guide</h1>
+        <p class="lead">
+          What can we pay for this property, what could change that answer, and
+          who needs to approve it?
+        </p>
+        <p>
+          Keep this guide open beside the workbench. Choose a topic from
+          Contents, or use Ctrl+F (⌘F on Mac) to find a button or financial
+          term. For a PDF, choose <b>Print / Save PDF</b> and select the PDF
+          destination in your print dialog.
+        </p>
+        <section id="start">
+          <small>01 / Quick start</small>
+          <h2>Screen your first deal</h2>
+          <p>
+            For analysts and administrators. If you see only summaries, check
+            <a href="#access">your assigned role</a>. On a phone, open the menu
+            at the top left.
+          </p>
+          <ol>
+            <li>
+              Open <b>Pipeline</b> and search for the property before creating a
+              duplicate. Select an existing deal to open it.
+            </li>
+            <li>
+              For a new property, select <b>New intake</b>. Enter the property
+              details, strategy, price and operating assumptions. Check any
+              prefilled values, then select <b>Create &amp; underwrite</b>. If
+              you have broker files, use
+              <a href="#intake">Broker package</a> instead.
+            </li>
+            <li>
+              Confirm the buy box at the top of the deal. It sets the firm’s
+              investment criteria. Read <b>Verdict</b> for the reasons behind
+              the score.
+            </li>
+            <li>
+              Change one assumption, select <b>Test</b>, and compare the result.
+              Use the circular reset button to discard the change, or
+              <b>Save</b> to update the shared deal.
+            </li>
+            <li>
+              Open <b>Maximum allowable offer</b> and select <b>Calculate</b>.
+              Compare the ceiling with the ask. Identify what limits the bid
+              before discussing terms.
+            </li>
+            <li>
+              Resolve discrepancies and diligence items. Save the agreed case.
+              An analyst can then open <b>IC review</b> for the investment
+              committee.
+            </li>
+          </ol>
+          <aside>
+            <b>Test is not Save.</b> An “Unsaved scenario preview” is a what-if
+            calculation. If the banner says “Saved deal · Recalculate after
+            edits,” the displayed results still reflect saved inputs. Don’t
+            quote them as the revised case.
+          </aside>
+        </section>
+        <section id="access">
+          <small>02 / Getting in</small>
+          <h2>Access and responsibilities</h2>
+          <p>
+            Use the published app for live work. Choose
+            <b>Create account</b> once, verify your primary email, then
+            <b>Sign in</b> with the address your firm authorized. A Preview
+            account or assignment does not carry over to the published app.
+            Check the firm and role above <b>Sign out</b>.
+          </p>
+          <dl>
+            <dt>Viewer</dt>
+            <dd>
+              Read portfolio and pipeline summaries. Individual files, source
+              extracts and exports are restricted.
+            </dd>
+            <dt>Analyst</dt>
+            <dd>
+              Create and edit deals, reconcile documents, test prices and submit
+              a revision for review.
+            </dd>
+            <dt>Reviewer</dt>
+            <dd>
+              Examine the saved case and its evidence. Recommend approval or
+              return it with specific changes.
+            </dd>
+            <dt>Approver</dt>
+            <dd>
+              Approve or return a recommended revision. Mark an approved deal
+              closed when the transaction actually closes.
+            </dd>
+            <dt>Administrator</dt>
+            <dd>
+              Manage assignments, buy boxes, operating checks and deals.
+              Administration does not confer committee signing rights.
+            </dd>
+          </dl>
+          <h3>Authorize a teammate</h3>
+          <p>
+            In <b>Operations</b>, enter the teammate’s primary email, select the
+            least privileged role they need and choose <b>Authorize</b>. Ask
+            them to verify that address and select <b>Check access</b>. Use
+            separate accounts for analyst, reviewer and approver. You cannot
+            change your own assignment.
+          </p>
+          <p>
+            For a newly configured portfolio, the designated first administrator
+            must sign in with the verified primary address specified during
+            setup. If no administrator can get in, contact the workspace owner.
+            Creating another account will not grant access.
+          </p>
+        </section>
+        <section id="intake">
+          <small>03 / Source documents</small>
+          <h2>Turn a broker package into a draft</h2>
+          <p>
+            Use the sidebar’s <b>Broker package</b> for a new deal. To update an
+            existing file, open that deal first and choose
+            <b>Broker package</b> there. Verify the property name before
+            applying changes.
+          </p>
+          <ol>
+            <li>
+              Remove tenant names and personal details. Keep originals in your
+              firm’s approved storage. Selected text may be sent to AI for
+              extraction. The app saves reviewed extracts and deal data, not the
+              original files.
+            </li>
+            <li>
+              Add PDF, CSV, TSV, XLSX or TXT files. Choose one file or worksheet
+              per source type and skip duplicates. The offering memorandum (OM)
+              describes the broker’s case, the rent roll reports unit rents, and
+              the trailing 12 months (T-12) show historical operations.
+            </li>
+            <li>
+              Choose <b>Prepare underwriting draft</b>. Check each source label,
+              the reporting dates, unit count, occupancy, monthly rents and
+              annual expenses. Verify defaults against evidence.
+            </li>
+            <li>
+              Review any proposed rent roll or expense schedule before accepting
+              it. Replacing a schedule can displace prior edits. Check
+              renovation cost and downtime for each group of units.
+            </li>
+            <li>
+              Confirm the review checkbox. Choose
+              <b>Create &amp; underwrite</b> for a new deal or
+              <b>Apply &amp; underwrite</b> for an update. Open
+              <b>Docs &amp; Verification</b> to investigate remaining
+              differences.
+            </li>
+          </ol>
+          <aside>
+            <b>Example:</b> The OM lists $1,700 monthly rent and the rent roll
+            shows $1,550. Check whether the first is projected market rent and
+            the second is occupied rent. If so, keep them as separate
+            assumptions. Don’t average them or assume the increase starts
+            immediately.
+          </aside>
+        </section>
+        <section id="model">
+          <small>04 / Deal workbench</small>
+          <h2>Check the model before the score</h2>
+          <p>
+            Start with <b>Assumptions</b>. Enter 5.5 for a field labeled 5.5%,
+            not 0.055. Check years versus months, total costs versus per-unit
+            costs, and monthly rents versus annual totals. Switching buy boxes
+            recalculates the deal under the selected policy. Verify its name and
+            version.
+          </p>
+          <dl>
+            <dt>Verdict</dt>
+            <dd>
+              <b>STRONG ADVANTAGE</b> is a favorable screen, not approval.
+              <b>NEGOTIATE</b> means examine price or terms.
+              <b>PASS means decline the opportunity</b>, not that it passed the
+              tests. Read the reasons and failed limits, not just the score.
+            </dd>
+            <dt>DCF &amp; Debt</dt>
+            <dd>
+              Follow operating income through the hold and sale. Check loan
+              proceeds, interest-only months, amortization and coverage after
+              regular principal payments begin. A lender constraint may require
+              more equity than expected.
+            </dd>
+            <dt>Waterfall</dt>
+            <dd>
+              Check partner contributions, preferred return, hurdles and the
+              split at each tier. Compare limited partner (LP) and general
+              partner (GP) proceeds separately from property returns.
+            </dd>
+            <dt>Scenarios</dt>
+            <dd>
+              Compare downside results against the base case. Try slower rent
+              growth, higher borrowing costs or a higher exit cap rate. Change
+              one variable at a time before combining stresses.
+            </dd>
+            <dt>Comps and Diligence</dt>
+            <dd>
+              Add comparable properties and check their dates, location and
+              condition. Give each outstanding diligence item an owner and due
+              date. Close it only after checking the evidence.
+            </dd>
+          </dl>
+          <h3>Detailed schedules and partner financing</h3>
+          <p>
+            When the detailed operating plan is enabled, edit rents, expenses
+            and renovation budgets in the schedules rather than the summary
+            fields they replace. Check whether unit improvements are already
+            funded in hard costs. Do not count a reserve draw as a second equity
+            contribution.
+          </p>
+          <p>
+            Use partnership refinancing to test distribution timing, not to
+            justify a higher purchase price. Keep the unrefinanced acquisition
+            case beside it. Treat the deal analyst’s commentary as advice:
+            verify every material number against the model and source documents.
+          </p>
+        </section>
+        <section id="offer">
+          <small>05 / Reverse underwriting</small>
+          <h2>Set a walk-away price</h2>
+          <p>
+            Open <b>Maximum allowable offer</b>. Confirm the selected buy box
+            and any stricter deal requirements. Choose <b>Calculate</b>. Read
+            the constraint that limits the price, then check the loan and equity
+            shown at the maximum. Coverage and debt yield are assessed across
+            the hold, not just year one.
+          </p>
+          <dl>
+            <dt>Ceiling</dt>
+            <dd>
+              The highest whole-dollar bid the model finds that meets the
+              applicable constraints. This is a limit, not an appraisal or a
+              commitment to bid.
+            </dd>
+            <dt>Target</dt>
+            <dd>
+              95% of the ceiling, capped at the seller’s asking price and
+              rounded down to whole dollars.
+            </dd>
+            <dt>Opening</dt>
+            <dd>
+              93% of the target, rounded down to whole dollars. Use it as a
+              starting point for discussion.
+            </dd>
+          </dl>
+          <aside>
+            <b>Illustrative negotiation.</b> A seller asks $10,000,000. Suppose
+            the model returns a $9,000,000 ceiling. The target is $8,550,000 and
+            the opening offer is $7,951,500. A $9,200,000 counter exceeds the
+            ceiling by $200,000. Renegotiate or decline unless new evidence
+            supports a revised model.
+          </aside>
+          <p>
+            If the result is <b>No bid</b>, check missing inputs, loan terms,
+            operating assumptions and failed thresholds. Do not lower policy
+            limits just to get a number. <b>Save deal</b> applies all modified
+            assumptions, not only edits in the calculator. Choose
+            <b>Reset</b> to abandon them.
+          </p>
+        </section>
+        <section id="risk">
+          <small>06 / Portfolio decisions</small>
+          <h2>Compare opportunities and downside</h2>
+          <dl>
+            <dt>Command and Pipeline</dt>
+            <dd>
+              Review exposure and filter by stage. Select at least two deals in
+              Pipeline and choose <b>Compare</b>. Check that the hold periods,
+              leverage and strategy are comparable before ranking by return.
+            </dd>
+            <dt>Markets</dt>
+            <dd>
+              Compare local conditions and identify outreach prospects. Check
+              geography, source and date. Published market data and modeled
+              agency pricing are not lender quotes.
+            </dd>
+            <dt>Strategy</dt>
+            <dd>
+              Test the active pipeline against one equity budget. Compare
+              required equity with available funds and check concentration. The
+              35% market and 60% asset shares are advisory; buy-box count limits
+              can prevent closing.
+            </dd>
+            <dt>Risk</dt>
+            <dd>
+              Open <b>Monte Carlo</b> on a saved deal to examine simulated
+              downside at the ask. Compare the risk-adjusted bid with the base
+              ceiling. Simulation results depend on the assumptions and do not
+              guarantee outcomes.
+            </dd>
+            <dt>Execution</dt>
+            <dd>
+              Open the deal’s execution plan, update the working terms and
+              select <b>Save execution</b> before leaving. Reconcile agreed
+              terms with the underwriting case before submission.
+            </dd>
+            <dt>Learning</dt>
+            <dd>
+              Use <b>Record decision</b> on a saved case. Compare assumptions
+              with later evidence in Learning before proposing policy changes.
+              Administrators manage firm criteria under <b>Buy Boxes</b>.
+            </dd>
+          </dl>
+        </section>
+        <section id="review">
+          <small>07 / Investment committee</small>
+          <h2>Submit, review and close</h2>
+          <p>
+            Open <b>IC review</b> on the saved deal or find the case under
+            <b>Committee</b>. Confirm the deal name, revision and outstanding
+            blockers. Each signer enters a note and confirms the action.
+            Signatures are permanent application records, not legal
+            e-signatures.
+          </p>
+          <ol>
+            <li>
+              <b>Analyst → Submit for review.</b> Explain the proposed price,
+              principal risk and supporting evidence. A blocked case may be
+              submitted for feedback but cannot advance. Submission prevents
+              deal deletion.
+            </li>
+            <li>
+              <b>Reviewer → Recommend approval</b> or <b>Return for changes</b>.
+              Check the documents, loan sizing, downside and basis. State
+              exactly what must change if returning the case.
+            </li>
+            <li>
+              <b>Approver → Approve this revision</b> or
+              <b>Return for changes</b>. Read the recommendation and confirm
+              that the revision matches the negotiated terms.
+            </li>
+            <li>
+              <b>Approver → Mark deal closed.</b> Use this only after the
+              transaction closes. Confirm the prompt. A current approval and a
+              fresh check of portfolio limits are required.
+            </li>
+          </ol>
+          <aside>
+            <b>If terms change:</b> have the analyst save the corrected case and
+            submit the new revision. Refresh before signing. An earlier
+            signature does not approve a changed revision. Do not try to skip
+            approval by changing the pipeline stage.
+          </aside>
+        </section>
+        <section id="export">
+          <small>08 / Deliverables</small>
+          <h2>Share the right record</h2>
+          <p>
+            Save or reset edits first. Verify the property, date, price, buy-box
+            version and revision before distributing anything.
+          </p>
+          <ul>
+            <li>
+              <b>Excel Model</b> downloads a workbook with live formulas. Review
+              assumptions and recalculate in Excel. Changes to your local copy
+              do not update the app.
+            </li>
+            <li>
+              <b>IC Memo / LOI</b> opens the investment memo or letter of intent
+              draft. Copy or download the Markdown text. Verify all business
+              terms and obtain appropriate legal review before sending a letter.
+            </li>
+            <li>
+              <b>Committee → Case JSON</b> preserves the inputs, policy,
+              calculated outputs and checks for a case. It is a record, not a
+              runnable copy of the calculation engine.
+            </li>
+          </ul>
+          <p>
+            Keep downloads in approved firm storage. Access controls in the app
+            do not restrict exported copies. Sign out on shared devices.
+          </p>
+        </section>
+        <section id="help">
+          <small>09 / Troubleshooting</small>
+          <h2>When something stops you</h2>
+          <dl>
+            <dt>“Portfolio access is not available”</dt>
+            <dd>
+              Confirm you’re in the correct app, verify your primary email and
+              select <b>Check access</b>. If needed, sign out and back in. Ask
+              your administrator to check the exact address and role in
+              Operations. The same message can appear if the access service
+              fails. If several users are affected, report the time and app
+              address to the workspace owner. Never share a password or
+              verification code.
+            </dd>
+            <dt>A menu is missing or an action is unavailable</dt>
+            <dd>
+              Check your role. Save or reset pending edits and wait for
+              calculations to finish. For a committee action, verify the
+              required signer, current revision and blockers.
+            </dd>
+            <dt>A file won’t import or numbers look wrong</dt>
+            <dd>
+              Skip duplicate sheets. If a scanned PDF has no selectable text,
+              prepare a readable text or spreadsheet copy. Check currency,
+              periods and unit counts against the original before applying the
+              draft.
+            </dd>
+            <dt>A signature or closing failed</dt>
+            <dd>
+              Refresh the case and inspect its history before retrying. Check
+              for a new revision, outstanding conditions or changed portfolio
+              limits. If the issue persists, report the deal reference, action
+              and time through your firm’s secure channel.
+            </dd>
+          </dl>
+        </section>
+        <section id="terms">
+          <small>10 / Reference</small>
+          <h2>Financial terms at a glance</h2>
+          <dl>
+            <dt>NOI · Net operating income</dt>
+            <dd>
+              Property income after operating expenses, before debt service.
+              Compare like periods and expense definitions.
+            </dd>
+            <dt>DCF · Discounted cash flow</dt>
+            <dd>
+              Values projected cash flows, including the sale, in today’s
+              dollars using a discount rate.
+            </dd>
+            <dt>IRR · Internal rate of return</dt>
+            <dd>
+              The annualized rate that makes the net present value of cash flows
+              zero. Levered IRR reflects financing; unlevered IRR measures the
+              property before financing.
+            </dd>
+            <dt>Equity multiple and CoC</dt>
+            <dd>
+              Equity multiple compares total distributions to contributed
+              equity. Cash-on-cash return compares annual cash flow to invested
+              cash. A 2× multiple alone does not say how long the investment
+              took.
+            </dd>
+            <dt>DSCR · Debt service coverage ratio</dt>
+            <dd>
+              NOI divided by debt service for the same period. $125,000 of NOI
+              against $100,000 of debt service gives 1.25× coverage.
+            </dd>
+            <dt>Debt yield, LTV and LTC</dt>
+            <dd>
+              Debt yield compares NOI with loan amount. Loan-to-value compares
+              debt with value; loan-to-cost compares it with cost. A stricter
+              constraint can reduce loan proceeds.
+            </dd>
+            <dt>Exit cap, yield on cost and spread</dt>
+            <dd>
+              Exit cap converts projected sale-period income to value. Higher
+              caps imply lower values at the same income. Yield on cost compares
+              stabilized NOI with total cost. A 6% yield less a 5% exit cap
+              gives a spread of 100 basis points.
+            </dd>
+          </dl>
+        </section>
+        <footer>
+          Agent for Acquisitions 4.0 &nbsp; / &nbsp;
+          <a href="#top">Back to contents ↑</a>
+        </footer>
+      </article>
+    </main>
+  </body>
+</html>
