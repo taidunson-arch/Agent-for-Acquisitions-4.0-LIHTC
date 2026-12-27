@@ -821,3 +821,24 @@ test("reliability: 100 signed deals use one data query per list and no historic 
   assert.equal((await get("/portfolio", "scale")).dealsCounted, 99);
   assert.equal((await get("/portfolio", "rival")).dealsCounted, 0);
 });
+
+test('demo picker creates independent, editable and verified cases with real verdicts',async()=>{
+ const choices=(await get('/templates')).filter(x=>x.id.startsWith('demo-'));
+ assert.equal(choices.length,4);
+ const verdicts=new Set();
+ for(const choice of choices){
+   const deal=await expect(201,'analyst','POST','/deals',{templateId:choice.id});
+   const saved=await get('/deals/'+deal.id);
+   assert.equal(saved.name,choice.name);
+   assert.equal(saved.spec.deal.total_units,choice.units);
+   assert.equal(saved.spec.verdict_override,undefined);
+   assert.equal(saved.results.qc.status,'PASS');
+   assert.equal(saved.stage,'intake');
+   assert.ok(saved.results.runId);
+   assert.ok(saved.checklist.every(item=>!item.done));
+   console.log(choice.id,saved.results.headline.MODEL_VERDICT,saved.results.headline.TDC_TOTAL,saved.results.headline.DCR_MIN);
+   verdicts.add(saved.results.headline.MODEL_VERDICT);
+   await expect(200,'analyst','PATCH','/deals/'+deal.id,{stage:'screening'});
+ }
+ assert.deepEqual(verdicts,new Set(['Go','Conditional','No-Go']));
+});

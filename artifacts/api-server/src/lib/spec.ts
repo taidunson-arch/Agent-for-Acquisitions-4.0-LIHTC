@@ -1,3 +1,4 @@
+import { demos, demoSpec } from "./demos";
 import { hasExpenses } from "./validation";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -13,12 +14,15 @@ const TEMPLATES = [
 ] as const;
 
 export function templateSpec(id: string): Obj | undefined {
-  const found = TEMPLATES.find((t) => t[0] === id);
-  return found && JSON.parse(readFileSync(path.join(LIHTC_DIR, found[1]), "utf8"));
+  const demo = demos.find(d => d.id === id);
+  const found = TEMPLATES.find((t) => t[0] === (demo?.base ?? id));
+  if (!found) return undefined;
+  const spec = JSON.parse(readFileSync(path.join(LIHTC_DIR, found[1]), "utf8"));
+  return demo ? demoSpec(demo, spec) : spec;
 }
 
 export function templates() {
-  return TEMPLATES.map(([id]) => {
+  return [...demos.map(d => d.id), ...TEMPLATES.map(([id]) => id)].map((id) => {
     const { deal } = templateSpec(id)!;
     return { id, name: deal.deal_name, dealType: deal.deal_type, units: deal.total_units };
   });

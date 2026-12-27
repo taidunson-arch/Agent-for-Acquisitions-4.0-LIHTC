@@ -133,6 +133,13 @@ function Workbench({ deal }: { deal: Deal }) {
           onError: fail("Not deleted"),
         })}>Delete deal</Btn>}
       </div>
+      {Array.isArray(deal.spec.notes) && String(deal.spec.notes[0]).startsWith("Fictional demo only.") && (
+        <div className="panel p-4 mb-4 text-sm space-y-1">
+          <strong>Demo walkthrough · {info.address}</strong>
+          <p>{String(deal.spec.notes[1] ?? "")}</p>
+          <p className="text-muted-foreground">{String(deal.spec.notes[0])}</p>
+        </div>
+      )}
       {!!box && !!r && (
         <div className="panel p-3 mb-4 flex flex-wrap gap-4 text-sm">
           <b>{box.name}:</b>

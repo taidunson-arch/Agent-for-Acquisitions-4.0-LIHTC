@@ -21,6 +21,7 @@ export default function Pipeline() {
   const [, go] = useLocation();
   const [name, setName] = useState("");
   const [template, setTemplate] = useState("");
+  const demo=template.startsWith("demo-");
   const add = () =>
     create.mutate(
       { data: { name: name.trim() || undefined, templateId: template || undefined } },
@@ -38,15 +39,21 @@ export default function Pipeline() {
       {canEdit && <Section title="New deal" className="mb-6">
         <div className="p-4 flex flex-wrap gap-2 items-center">
           <input className="field !w-64" aria-label="Deal name" placeholder="Deal name" maxLength={160} value={name} onChange={(e) => setName(e.target.value)} />
-          <select className="field !w-auto" aria-label="Starting point" value={template} onChange={(e) => setTemplate(e.target.value)}>
+          <select className="field !w-auto max-w-full" aria-label="Starting point" value={template} onChange={(e) => setTemplate(e.target.value)}>
             <option value="">Blank deal</option>
-            {samples.data?.map((t) => (
-              <option key={t.id} value={t.id}>Sample: {t.name} ({TYPE_LABEL[t.dealType]}, {t.units} units)</option>
+            {[true,false].map(isDemo => (
+              <optgroup key={String(isDemo)} label={isDemo ? "Demo deals" : "Reference samples"}>
+                {samples.data?.filter(t=>t.id.startsWith("demo-")===isDemo).map(t => (
+                  <option key={t.id} value={t.id}>{t.name} ({TYPE_LABEL[t.dealType]}, {t.units} units)</option>
+                ))}
+              </optgroup>
             ))}
           </select>
-          <Btn disabled={create.isPending} onClick={add}>{create.isPending ? "Underwriting…" : "Create deal"}</Btn>
+          <Btn disabled={create.isPending} onClick={add}>{create.isPending ? "Underwriting…" : demo ? "Create demo deal" : "Create deal"}</Btn>
           <Link href="/intake"><Btn variant="line">Upload deal package</Btn></Link>
         </div>
+        {samples.isError ? <p role="alert" className="px-4 pb-4 text-sm">Could not load samples. <button className="underline" onClick={()=>samples.refetch()}>Retry</button></p> :
+          <p className="px-4 pb-4 text-sm text-muted-foreground" role="status">{demo ? "This creates an editable fictional deal. It counts toward portfolio totals until you mark it Passed or delete it." : "For a walkthrough, choose a fictional deal under Demo deals in the starting point menu."}</p>}
       </Section>}
       {q.isLoading ? <Sk className="h-48" /> : q.isError ? <ErrorState onRetry={() => q.refetch()} /> : (
         <Section title="Pipeline" kicker={`${q.data?.length ?? 0} deals`}>

@@ -6,7 +6,7 @@ import { Decision } from "@/components/deal/verdict";
 import DealPage from "@/pages/deal";
 
 const state = vi.hoisted(() => ({ id: "One", version: "v1", mutate: vi.fn() }));
-vi.mock("wouter", () => ({ Link: "a", useParams: () => state, useLocation: () => [] }));
+vi.mock("wouter", () => ({ Link: "a", useParams: () => state, useLocation: () => ["", state.go] }));
 vi.mock("@/components/shell", () => ({ PageHead: () => null }));
 vi.mock("@/lib/identity", () => ({ useAccess: () => ({ canEdit: true }) }));
 vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => state.client ?? {} }));
@@ -17,7 +17,7 @@ vi.mock("@workspace/api-client-react", () => ({
   getListCommitteeQueryKey: () => ["committee"],
   getGetPortfolioQueryKey: () => ["portfolio"],
   useListDeals: () => ({ data: state.list }),
-  useListTemplates: () => ({}),
+  useListTemplates: () => ({ data: state.samples }),
   useGetSubmission: (_id, _event, options) =>
     options.query.enabled ? { data: { headline: { TDC_TOTAL: 12345 } } } : {},
   useGetDeal: (id) => ({
@@ -32,7 +32,7 @@ vi.mock("@workspace/api-client-react", () => ({
     },
   }),
   useListBuyBoxes: () => ({}),
-  useCreateDeal: () => ({}),
+  useCreateDeal: () => ({ mutate: state.create }),
   useDeleteDeal: () => ({}),
   useReviewDeal: () => ({}),
   useUpdateDeal: () => ({ mutate: state.mutate }),
@@ -253,5 +253,41 @@ test("stage edits update only one summary and submitted figures appear on expans
     delete state.events;
     delete state.client;
     await act(async () => root.unmount());
+  }
+});
+
+test("starting a demo warns about portfolio totals and opens the new copy", async () => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const { default: Pipeline } = await import("@/pages/pipeline");
+  const target = document.createElement("div");
+  const root = createRoot(target);
+  state.go = vi.fn();
+  state.create = vi.fn();
+  state.client = { invalidateQueries: vi.fn() };
+  state.list = [];
+  state.samples = [{ id: "demo-juniper", name: "Demo · Juniper Court", units: 40, dealType: "9_pct_NC" }];
+  try {
+    await act(async () => root.render(<Pipeline />));
+    const picker = target.querySelector('[aria-label="Starting point"]');
+    expect(picker.value).toBe("");
+    expect(picker.querySelector('optgroup[label="Demo deals"]').textContent).toContain("Juniper Court");
+    await act(async () => {
+      picker.value = "demo-juniper";
+      picker.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(target.textContent).toContain("portfolio totals");
+    await act(async () =>
+      [...target.querySelectorAll("button")].find((b) => b.textContent === "Create demo deal").click(),
+    );
+    const [request, handlers] = state.create.mock.calls[0];
+    expect(request.data.templateId).toBe("demo-juniper");
+    await act(async () => handlers.onSuccess({ id: "copy" }));
+    expect(state.go).toHaveBeenCalledWith("/deals/copy");
+  } finally {
+    await act(async () => root.unmount());
+    delete state.client;
+    delete state.samples;
+    delete state.go;
+    delete state.create;
   }
 });
