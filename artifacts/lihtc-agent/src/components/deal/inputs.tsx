@@ -13,6 +13,10 @@ const GROUPS: [string, Field[]][] = [
     ["deal.setaside_election", "Set-aside", ["40_60", "20_50", "average_income"]], ["deal.obbba_status", "OBBBA status", ["post_obbba", "pre_obbba", "n_a"]],
     ["deal.qct_dda", "In a QCT / DDA", "bool"], ["deal.pis_year", "Placed-in-service year", "int"],
   ]],
+  ["Analyst exception · requires reviewer and approver acceptance", [
+    ["verdict_override", "Analyst override", ["","Go","Conditional","No-Go"]],
+    ["verdict_override_reason", "Reason (4 distinct words, 20 letters or digits)", "text"],
+  ]],
   ["Assumption dates", [
     ["assumption_vintage.date", "Assumptions date", "date"],
     ["assumption_vintage.ami_effective_date", "Rent limits effective date", "date"],
@@ -64,7 +68,7 @@ function Input({ kind, value, onChange, label }: { kind: Kind; value: unknown; o
     return (
       <select className="field" aria-label={label} value={shown} onChange={(e) => onChange(e.target.value)}>
         {!kind.includes(shown) && <option value={shown}>{shown || "—"}</option>}
-        {kind.map((o) => <option key={o} value={o}>{OPTION_LABEL[o] ?? o.replaceAll("_", " ")}</option>)}
+        {kind.map((o) => <option key={o} value={o}>{o ? OPTION_LABEL[o] ?? o.replaceAll("_", " ") : "None"}</option>)}
       </select>
     );
   if (kind === "date") return <input className="field" type="date" min="1900-01-01" aria-label={label} value={shown} onChange={(e) => onChange(e.target.value || undefined)} />;

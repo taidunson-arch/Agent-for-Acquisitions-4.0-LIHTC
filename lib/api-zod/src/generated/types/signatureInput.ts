@@ -8,6 +8,7 @@
 import type { SignatureInputAction } from './signatureInputAction';
 
 export interface SignatureInput {
+  acceptOverride?: boolean;
   action: SignatureInputAction;
   revision: string;
   last: string;

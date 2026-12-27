@@ -20,6 +20,7 @@ export function CommitteeTab({ deal }: { deal: Deal }) {
   const { toast } = useToast();
   const me = useAccess();
   const [note, setNote] = useState("");
+  const [accepted,setAccepted] = useState("");
   if (q.isLoading) return <Sk className="h-64" />;
   if (q.isError || !q.data) return <ErrorState onRetry={() => q.refetch()} />;
   const c = q.data;
@@ -29,9 +30,12 @@ export function CommitteeTab({ deal }: { deal: Deal }) {
     client.invalidateQueries({ queryKey: getListDealsQueryKey() });
     client.invalidateQueries({ queryKey: getListCommitteeQueryKey() });
   };
+  if (c.updatedAt !== deal.updatedAt) return <Btn onClick={refresh}>Case changed · Refresh before signing</Btn>;
+  const keyToAccept = c.revision + (c.events[0]?.id ?? "");
+  const needsAcceptance = !!deal.exception && c.allowed.some(a => a === "review" || a === "approve");
   const act = (action: SignatureInput["action"]) =>
-    sign.mutate({ id: deal.id, data: { action, revision: c.revision, last: c.events[0]?.id ?? "", note: note.trim() } }, {
-      onSuccess: () => { setNote(""); refresh(); },
+    sign.mutate({ id: deal.id, data: { action, acceptOverride:accepted === keyToAccept, revision: c.revision, last: c.events[0]?.id ?? "", note: note.trim() } }, {
+      onSuccess: () => { setNote(""); setAccepted(""); refresh(); },
       onError: (e) => { refresh(); toast({ title: errorText(e), variant: "destructive" }); },
     });
   return (
@@ -44,11 +48,12 @@ export function CommitteeTab({ deal }: { deal: Deal }) {
               <ul className="list-disc pl-5">{c.blocks.map((b) => <li key={b}>{b}</li>)}</ul>
             </div>
           ) : <p>Nothing blocks approval.</p>}
+          {needsAcceptance && <label className="flex items-start gap-2"><input type="checkbox" checked={accepted===keyToAccept} onChange={e=>setAccepted(e.target.checked ? keyToAccept : "")} />I accept the analyst override to {deal.exception?.requested} and the written justification for this case.</label>}
           {c.allowed.length ? (
             <>
               <textarea className="field h-24" aria-label="Decision note" maxLength={4000} placeholder="Explain this decision (required)" value={note} onChange={(e) => setNote(e.target.value)} />
               <div className="flex gap-2">
-                {c.allowed.map((a) => <Btn key={a} variant={a === "return" ? "line" : "ink"} disabled={!note.trim() || sign.isPending} onClick={() => act(a)}>{LABEL[a]}</Btn>)}
+                {c.allowed.map((a) => <Btn key={a} variant={a === "return" ? "line" : "ink"} disabled={!note.trim() || sign.isPending || (needsAcceptance && a !== "return" && accepted !== keyToAccept)} onClick={() => act(a)}>{LABEL[a]}</Btn>)}
               </div>
             </>
           ) : (
@@ -70,12 +75,12 @@ export function CommitteeTab({ deal }: { deal: Deal }) {
                 <details className="mt-1">
                   <summary className="cursor-pointer underline">Case as submitted</summary>
                   <div className="flex flex-wrap gap-4 items-center mt-2 font-mono text-xs">
-                    <Verdict v={s.headline.VERDICT} />
-                    <span>TDC {usd(s.headline.TDC_TOTAL)}</span>
-                    <span>Credit {usd(s.headline.ANNUAL_CREDIT)}</span>
-                    <span>Deferred fee {usd(s.headline.DEFERRED_DEV_FEE)}</span>
-                    <span>Min DCR {mult(s.headline.DCR_MIN)}</span>
-                    {s.spec.verdict_override && <span className="text-signal">Verdict overridden: {s.spec.verdict_override_reason || "no reason given"}</span>}
+                    Model: <Verdict v={s.headline?.MODEL_VERDICT ?? (s.spec?.verdict_override ? "Unknown" : s.headline?.VERDICT ?? "Draft")} />
+                    <span>TDC {usd(s.headline?.TDC_TOTAL)}</span>
+                    <span>Credit {usd(s.headline?.ANNUAL_CREDIT)}</span>
+                    <span>Deferred fee {usd(s.headline?.DEFERRED_DEV_FEE)}</span>
+                    <span>Min DCR {mult(s.headline?.DCR_MIN)}</span>
+                    {s.spec?.verdict_override && <span className="text-signal">Analyst override: {s.spec.verdict_override} · Effective: {s.headline?.VERDICT ?? "Draft"} · Reason: {s.spec.verdict_override_reason || "no reason given"}</span>}
                     <button className="underline" onClick={() => {
                       const url = URL.createObjectURL(new Blob([JSON.stringify({ ...e }, null, 2)], { type: "application/json" }));
                       const a = document.createElement("a");

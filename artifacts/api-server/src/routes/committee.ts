@@ -4,17 +4,19 @@ import { db, dealsTable, signaturesTable, type DealRow } from "@workspace/db";
 import { and, desc, eq } from "drizzle-orm";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { principal } from "../lib/access";
-import { committeeCase, eligible } from "../lib/committee";
+import { committeeCase, eligible, register, diligence, exception, nextVersion, isConflict } from "../lib/committee";
 
 type Obj = Record<string, any>;
 const router: IRouter = Router();
-const own = (req: Request, res: Response) => and(eq(dealsTable.id, String(req.params.id)), eq(dealsTable.firm, principal(res).firm));
+const own = (req: Request, res: Response) =>
+  and(eq(dealsTable.id, String(req.params.id)), eq(dealsTable.firm, principal(res).firm));
 const isLocked = (stage: string) => stage === "closed" || stage === "passed";
 
 async function view(deal: DealRow, res: Response) {
   const p = principal(res);
   const c = await committeeCase(db, deal, p);
   return {
+    updatedAt: deal.updatedAt.toISOString(),
     revision: c.revision,
     status: c.status,
     blocks: c.blocks,
@@ -25,13 +27,13 @@ async function view(deal: DealRow, res: Response) {
 
 router.get("/committee", async (_req, res) => {
   const p = principal(res);
-  const signed = await db.selectDistinct({ id: signaturesTable.dealId }).from(signaturesTable).where(eq(signaturesTable.firm, p.firm));
-  const ids = new Set(signed.map((s) => s.id));
+  const project = await register(db, p.firm);
   const deals = await db.select().from(dealsTable).where(eq(dealsTable.firm, p.firm)).orderBy(desc(dealsTable.updatedAt));
   const items = [];
-  for (const d of deals.filter((d) => ids.has(d.id))) {
-    const c = await committeeCase(db, d, p);
-    items.push({ dealId: d.id, name: d.name, stage: d.stage, status: c.status });
+  for (const d of deals) {
+    const c = project(d);
+    if (!c.signed) continue;
+    items.push({ dealId: d.id, name: d.name, stage: c.stage, exception: exception(d), status: c.status });
   }
   res.json(items);
 });
@@ -59,6 +61,8 @@ router.post("/deals/:id/committee", async (req, res) => {
         // The signer must be looking at what is on file now.
         if (c.revision !== revision || (c.events[0]?.id ?? "") !== last) return 409;
         if (!eligible(c.events, revision, p.email, p.role, !!c.blocks.length).includes(action)) return 403;
+        const accepting = !!deal.spec.verdict_override && (action === "review" || action === "approve");
+        if (accepting && body.data.acceptOverride !== true) return 422;
         const results = deal.results as Obj | null;
         await tx.insert(signaturesTable).values({
           id: randomUUID(),
@@ -67,23 +71,38 @@ router.post("/deals/:id/committee", async (req, res) => {
           action,
           actor: p.email,
           role: p.role,
-          note: note.trim(),
+          note: note.trim() + (accepting ? `\n[Accepted analyst override: ${deal.spec.verdict_override}]` : ""),
           revision,
           snapshot:
             action === "submit"
-              ? { name: deal.name, spec: deal.spec, headline: results?.headline, tests: results?.tests, sources: results?.sources, qc: results?.qc, buyBox: c.box ?? null, checklist: deal.checklist, blocks: c.blocks }
+              ? {
+                  name: deal.name,
+                  spec: deal.spec,
+                  headline: results?.headline,
+                  tests: results?.tests,
+                  sources: results?.sources,
+                  qc: results?.qc,
+                  buyBox: c.box ?? null,
+                  checklist: diligence(deal),
+                  exception: exception(deal),
+                  blocks: c.blocks,
+                }
               : null,
         });
-        await tx.update(dealsTable).set({ stage: action === "approve" ? "ic_approved" : "due_diligence", updatedAt: new Date() }).where(own(req, res));
+        await tx
+          .update(dealsTable)
+          .set({ stage: action === "approve" ? "ic_approved" : "due_diligence", updatedAt: nextVersion(deal) })
+          .where(own(req, res));
         return 200;
       },
       { isolationLevel: "serializable" },
     )
     .catch((error) => {
-      if ((error.cause ?? error).code === "40001") return 409;
+      if (isConflict(error)) return 409;
       throw error;
     });
   if (outcome === 409) res.status(409).json({ error: "The case changed. Refresh before signing." });
+  else if (outcome === 422) res.status(422).json({ error: "Explicitly accept the analyst override before signing." });
   else if (outcome === 403) res.status(403).json({ error: "You are not eligible for this step." });
   else {
     const [deal] = await db.select().from(dealsTable).where(own(req, res));

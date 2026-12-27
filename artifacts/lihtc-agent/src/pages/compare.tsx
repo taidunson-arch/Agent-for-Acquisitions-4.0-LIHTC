@@ -1,7 +1,8 @@
+import { Decision } from "@/components/deal/verdict";
 import { useListDeals } from "@workspace/api-client-react";
 import { useState } from "react";
 import { PageHead } from "@/components/shell";
-import { ErrorState, Section, Sk, Verdict } from "@/components/ui-kit";
+import { ErrorState, Section, Sk } from "@/components/ui-kit";
 import { head } from "@/lib/deal";
 import { METRICS } from "@/lib/metrics";
 
@@ -33,7 +34,7 @@ export default function Compare() {
             <table className="dt w-full">
               <thead><tr><th>Metric</th>{chosen.map((d) => <th key={d.id}>{d.name}</th>)}</tr></thead>
               <tbody>
-                <tr><td>Verdict</td>{chosen.map((d) => <td key={d.id}><Verdict v={head(d).VERDICT} /></td>)}</tr>
+                <tr><td>Verdict</td>{chosen.map((d) => <td key={d.id}><Decision deal={d} /></td>)}</tr>
                 {METRICS.map(([label, key, format]) => (
                   <tr key={key}><td>{label}</td>{chosen.map((d) => <td key={d.id}>{format(head(d)[key])}</td>)}</tr>
                 ))}

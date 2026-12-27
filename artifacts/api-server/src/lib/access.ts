@@ -18,7 +18,7 @@ export function permits(role: Role, method: string, path: string, body?: Record<
   if (role === "viewer") return read && path === "/deals";
   if (read) return true;
   if (/^\/deals\/[^/]+\/committee$/.test(path)) return ["analyst", "reviewer", "approver"].includes(role);
-  if (method === "PATCH" && body?.stage === "closed") return role === "approver" && Object.keys(body).length === 1;
+  if (method === "PATCH" && body?.stage === "closed") return role === "approver" && Object.keys(body).every(k => k === "stage" || k === "expectedUpdatedAt");
   if (path.startsWith("/buy-boxes") || (method === "DELETE" && /^\/deals\/[^/]+$/.test(path))) return role === "admin";
   return role === "analyst" || role === "admin";
 }

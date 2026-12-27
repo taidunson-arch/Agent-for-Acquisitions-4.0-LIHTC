@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { getListBuyBoxesQueryKey, getListDealsQueryKey, useCreateBuyBox, useDeleteBuyBox, useListBuyBoxes } from "@workspace/api-client-react";
+import { getListBuyBoxesQueryKey, getListDealsQueryKey, getListCommitteeQueryKey, useCreateBuyBox, useDeleteBuyBox, useListBuyBoxes } from "@workspace/api-client-react";
 import { useState } from "react";
 import { PageHead } from "@/components/shell";
 import { Btn, ErrorState, Section, Sk } from "@/components/ui-kit";
@@ -24,6 +24,8 @@ export default function BuyBoxes() {
   const refresh = () => {
     client.invalidateQueries({ queryKey: getListBuyBoxesQueryKey() });
     client.invalidateQueries({ queryKey: getListDealsQueryKey() });
+    client.invalidateQueries({ queryKey: getListCommitteeQueryKey() });
+    client.invalidateQueries({ predicate: q => String(q.queryKey[0]).startsWith("/api/deals/") });
   };
   const failed = (e: unknown) => toast({ title: errorText(e), variant: "destructive" });
   const valid = form.name.trim() && FIELDS.every(([k]) => form[k].trim() !== "" && Number.isFinite(Number(form[k])));

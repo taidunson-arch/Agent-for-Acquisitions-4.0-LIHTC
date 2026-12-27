@@ -1,0 +1,1 @@
+- [Committee revisions](committee.md) — when identical content can restore an approval, and why legacy approvals need resubmission.

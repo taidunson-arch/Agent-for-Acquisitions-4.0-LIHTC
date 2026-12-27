@@ -1,3 +1,4 @@
+import { ExceptionNotice } from "@/components/deal/verdict";
 import { getGetPortfolioQueryKey, useGetPortfolio } from "@workspace/api-client-react";
 import { PageHead } from "@/components/shell";
 import { Bar, Empty, ErrorState, Section, Sk, Stat, Verdict } from "@/components/ui-kit";
@@ -14,7 +15,7 @@ export default function Concentration() {
     <>
       <PageHead kicker="Portfolio roll-up" title="Concentration risk" />
       <p className="text-sm text-muted-foreground mb-4">
-        Covers underwritten deals in every stage except Passed. Shares are of total development cost.
+        Covers underwritten deals in every stage except Passed. Shares are of total development cost. Verdict shares use the model before overrides.
         Left out: {num(p.notUnderwritten)} not yet underwritten, {num(p.passed)} passed.
       </p>
       {p.qcFailed > 0 && <p className="text-sm text-signal mb-4">Included deals whose model failed quality control: {p.qcFailed}. Treat their figures with caution.</p>}
@@ -29,6 +30,7 @@ export default function Concentration() {
               <Stat key={v.verdict} label={`${v.verdict} share of cost`} value={pct(v.tdcShare, 0)} sub={`${v.deals} deal(s) · ${usd(v.tdc, true)}`} />
             ))}
           </div>
+          {!!p.exceptions?.length && <Section title="Analyst overrides">{p.exceptions.map((e,i) => <div key={i} className="p-3 border-b border-border"><b>{e.name}</b><ExceptionNotice value={e} /></div>)}</Section>}
           <Section title="Concentration flags" kicker={`${pct(p.warnShare, 0)} of cost or more`}>
             <div className="p-4 text-sm space-y-1">
               {flags.map((f) => (

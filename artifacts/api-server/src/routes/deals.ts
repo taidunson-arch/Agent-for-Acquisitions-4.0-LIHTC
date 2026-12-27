@@ -1,35 +1,26 @@
 import { inspectInputs, intakeInputs, omitNullFields } from "../lib/validation";
 import { randomUUID } from "node:crypto";
-import {
-  CreateBuyBoxBody,
-  CreateDealBody,
-  ExtractIntakeBody,
-  UpdateDealBody,
-} from "@workspace/api-zod";
+import { CreateBuyBoxBody, CreateDealBody, ExtractIntakeBody, UpdateDealBody } from "@workspace/api-zod";
 import { buyBoxesTable, db, dealsTable, signaturesTable, type DealRow } from "@workspace/db";
-import { and, desc, eq, ne, sql } from "drizzle-orm";
+import { and, desc, eq, ne } from "drizzle-orm";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { principal } from "../lib/access";
 import { extractSpec, reviewDeal } from "../lib/ai";
-import { approvalIsCurrent, committeeCase } from "../lib/committee";
+import {
+  approvalIsCurrent,
+  committeeCase,
+  register,
+  diligence,
+  DEFAULT_CHECKLIST,
+  exception,
+  nextVersion,
+  isConflict,
+} from "../lib/committee";
 import { cleanSpec, rollup, SpecError, underwrite } from "../lib/engine";
 import { blankSpec, missingInputs, templates, templateSpec } from "../lib/spec";
 
 type Obj = Record<string, any>;
 const router: IRouter = Router();
-
-const DEFAULT_CHECKLIST = [
-  ["Program", "Confirm allocating agency QAP requirements (DCR, bond test, fee caps)"],
-  ["Program", "Verify QCT/DDA designation on HUD's current locator"],
-  ["Program", "Verify rents against current MTSP rent limits and utility allowances"],
-  ["Capital", "Executed or current syndicator pricing letter"],
-  ["Capital", "Permanent and construction lender term sheets"],
-  ["Capital", "Soft funding award or commitment letters"],
-  ["Property", "Rent roll reconciled to unit count"],
-  ["Property", "Phase I environmental and capital needs assessment"],
-  ["Legal", "Site control and title review"],
-  ["Legal", "CPA and §42 tax counsel review of eligible basis"],
-];
 
 const today = () => new Date().toISOString().slice(0, 10);
 const present = (d: DealRow) => ({
@@ -41,23 +32,23 @@ const present = (d: DealRow) => ({
   missing: missingInputs(d.spec),
   inputWarnings: [...inspectInputs(d.spec), ...((d.results as Obj | null)?.warnings ?? [])],
   results: d.results,
-  checklist: d.checklist,
+  checklist: diligence(d),
+  exception: exception(d),
   review: d.review,
   updatedAt: d.updatedAt.toISOString(),
 });
 
-const own = (req: Request, res: Response) => and(eq(dealsTable.id, String(req.params.id)), eq(dealsTable.firm, principal(res).firm));
-/** Closed deals are a record. Writes re-check this in the UPDATE itself. */
-const open = (req: Request, res: Response) => and(own(req, res), ne(dealsTable.stage, "closed"));
-/** Any change to what was approved sends the deal back to diligence. */
-const unapprove = sql`case when ${dealsTable.stage} = 'ic_approved' then 'due_diligence' else ${dealsTable.stage} end`;
+const own = (req: Request, res: Response) =>
+  and(eq(dealsTable.id, String(req.params.id)), eq(dealsTable.firm, principal(res).firm));
 const CLOSED = { error: "This deal is closed and can no longer be changed." };
 /** Viewers see the pipeline figures only. */
 const summary = (d: DealRow) => {
   const spec = d.spec as Obj;
   return {
     ...present(d),
-    missing: undefined, inputWarnings: undefined,
+    exception: d.spec.verdict_override ? { ...exception(d), reason: "Restricted to the deal team" } : undefined,
+    missing: undefined,
+    inputWarnings: undefined,
     spec: { deal: { deal_type: spec.deal?.deal_type, total_units: spec.deal?.total_units } },
     results: d.results && { headline: (d.results as Obj).headline },
     checklist: [],
@@ -88,12 +79,21 @@ router.get("/templates", (_req, res) => {
 router.get("/deals", async (_req, res) => {
   const { firm, role } = principal(res);
   const rows = await db.select().from(dealsTable).where(eq(dealsTable.firm, firm)).orderBy(desc(dealsTable.updatedAt));
-  res.json(rows.map(d => role === "viewer" ? summary(d) : present(d)));
+  const project = await register(db, firm);
+  res.json(
+    rows.map((d) => {
+      d.stage = project(d).stage;
+      return role === "viewer" ? summary(d) : present(d);
+    }),
+  );
 });
 
 /** Every underwritten deal the firm has not passed on, closed ones included. */
 router.get("/portfolio", async (_req, res) => {
-  const deals = await db.select().from(dealsTable).where(eq(dealsTable.firm, principal(res).firm));
+  const deals = await db
+    .select()
+    .from(dealsTable)
+    .where(eq(dealsTable.firm, principal(res).firm));
   const live = deals.filter((d) => d.stage !== "passed");
   const underwritten = live.filter((d) => typeof (d.results as Obj | null)?.headline?.TDC_TOTAL === "number");
   const rows = underwritten.map((d) => {
@@ -101,8 +101,10 @@ router.get("/portfolio", async (_req, res) => {
     const { headline } = d.results as Obj;
     return {
       tdc_total: headline.TDC_TOTAL,
-      verdict: headline.VERDICT,
-      state: String(deal?.deal_state ?? "").trim().toUpperCase(),
+      verdict: headline.MODEL_VERDICT ?? headline.VERDICT,
+      state: String(deal?.deal_state ?? "")
+        .trim()
+        .toUpperCase(),
       syndicator: parties?.syndicator,
       construction_lender: parties?.construction_lender,
       perm_lender: parties?.perm_lender,
@@ -110,6 +112,7 @@ router.get("/portfolio", async (_req, res) => {
   });
   res.json({
     ...(await rollup(rows)),
+    exceptions: underwritten.map(exception).filter(Boolean),
     notUnderwritten: live.length - underwritten.length,
     passed: deals.length - live.length,
     qcFailed: underwritten.filter((d) => (d.results as Obj).qc?.status === "FAIL").length,
@@ -147,76 +150,123 @@ router.post("/deals", async (req, res) => {
 
 router.get("/deals/:id", async (req, res) => {
   const deal = await find(req, res);
-  if (deal) res.json(present(deal));
+  if (deal) res.json(present({ ...deal, stage: (await committeeCase(db, deal, principal(res))).stage }));
 });
+
+const stale = "The deal changed. Refresh and compare the latest version before saving.";
+// Expensive work runs before the lock. Compare the version again under lock,
+// then derive the stage against the exact results about to be persisted.
+async function save(req: Request, res: Response, base: DealRow, changes: Partial<DealRow>, close = false) {
+  const p = principal(res);
+  const outcome = await db
+    .transaction(
+      async (tx) => {
+        const [current] = await tx.select().from(dealsTable).where(own(req, res)).for("update");
+        if (!current || current.stage === "closed" || +current.updatedAt !== +base.updatedAt) return stale;
+        const before = await committeeCase(tx, current, p);
+        if (changes.stage && before.stage === "ic_approved") return "An approved deal can only be closed or revised.";
+        if (close && !approvalIsCurrent(before)) return "Closing needs a current committee approval. Refresh the case.";
+        // Passing is an intervening decision, even if a later edit restores the signed content.
+        // Also retire pre-policy signatures when a legacy Passed deal is reactivated.
+        const last = before.events[0];
+        if (
+          changes.stage &&
+          (changes.stage === "passed" || current.stage === "passed") &&
+          last &&
+          last.action !== "return"
+        ) {
+          await tx
+            .insert(signaturesTable)
+            .values({
+              id: randomUUID(),
+              firm: p.firm,
+              dealId: current.id,
+              action: "return",
+              actor: p.email,
+              role: p.role,
+              revision: before.revision,
+              note: "Deal marked Passed. Fresh submission required on reactivation.",
+            });
+        }
+        const candidate = { ...current, stage: before.stage, ...changes };
+        const after = await committeeCase(tx, candidate, p);
+        if (changes.buyBoxId && !after.box) return "The buy box changed. Refresh before saving.";
+        if (close && (candidate.spec.deal as Obj)?.build_date !== today()) return "Re-run underwriting before closing.";
+        const canClose = close && approvalIsCurrent(after);
+        if (changes.spec && before.revision !== after.revision) changes.review = null;
+        const [row] = await tx
+          .update(dealsTable)
+          .set({ ...changes, stage: canClose ? "closed" : after.stage, updatedAt: nextVersion(current) })
+          .where(own(req, res))
+          .returning();
+        return close && !canClose ? "Updated underwriting changed the case. Refresh and resubmit for approval." : row;
+      },
+      { isolationLevel: "serializable" },
+    )
+    .catch((error) => {
+      if (isConflict(error)) return stale;
+      throw error;
+    });
+  if (typeof outcome === "string") res.status(409).json({ error: outcome });
+  else res.json(present(outcome));
+}
 
 router.patch("/deals/:id", async (req, res) => {
   const body = UpdateDealBody.safeParse(req.body);
-  if (!body.success) {
-    res.status(400).json({ error: "Invalid change." });
-    return;
-  }
+  if (!body.success) return void res.status(400).json({ error: "Invalid change." });
   const deal = await find(req, res);
   if (!deal) return;
-  const { stage, buyBoxId, checklist, spec } = body.data;
-  if (deal.stage === "closed") {
-    res.status(409).json(CLOSED);
-    return;
-  }
-  if (stage === "ic_approved" && deal.stage !== "ic_approved") {
-    res.status(409).json({ error: "Only a committee approval can mark a deal IC Approved." });
-    return;
-  }
+  if (deal.stage === "closed") return void res.status(409).json(CLOSED);
+  const { expectedUpdatedAt, stage, buyBoxId, checklist, spec } = body.data;
+  if (expectedUpdatedAt !== deal.updatedAt.toISOString()) return void res.status(409).json({ error: stale });
+  if (stage === "ic_approved" || (stage && Object.keys(req.body).length !== 2))
+    return void res.status(409).json({ error: "Only committee approval sets IC Approved. Change stages separately." });
   if (stage === "closed") {
-    // Serializable so an edit cannot slip in between the check and the close.
-    const closed = await db.transaction(
-      async (tx) => {
-        const [current] = await tx.select().from(dealsTable).where(own(req, res)).for("update");
-        if (!current || current.stage !== "ic_approved" || !approvalIsCurrent(await committeeCase(tx, current, principal(res)))) return null;
-        const [row] = await tx.update(dealsTable).set({ stage: "closed", updatedAt: new Date() }).where(own(req, res)).returning();
-        return row;
-      },
-      { isolationLevel: "serializable" },
-    );
-    if (!closed) res.status(409).json({ error: "Closing needs a current committee approval." });
-    else res.json(present(closed));
-    return;
+    const refresh = (deal.spec.deal as Obj)?.build_date !== today();
+    if (refresh && !approvalIsCurrent(await committeeCase(db, deal, principal(res))))
+      return void res.status(409).json({ error: "Refresh and obtain current committee approval." });
+    return save(req, res, deal, refresh ? await prepare(deal.spec) : {}, true);
   }
-  if (buyBoxId) {
-    const [box] = await db.select({ id: buyBoxesTable.id }).from(buyBoxesTable).where(and(eq(buyBoxesTable.id, buyBoxId), eq(buyBoxesTable.firm, principal(res).firm)));
-    if (!box) {
-      res.status(400).json({ error: "Unknown buy box." });
-      return;
-    }
-  }
-  const changes: Obj = { updatedAt: new Date() };
+  const changes: Partial<DealRow> = {};
   if (stage) changes.stage = stage;
-  if (checklist) changes.checklist = checklist;
+  if (checklist) {
+    const required = diligence(deal);
+    if (
+      checklist.length !== required.length ||
+      required.some(
+        (x, i) => x.id !== checklist[i].id || x.category !== checklist[i].category || x.title !== checklist[i].title,
+      )
+    )
+      return void res.status(422).json({ error: "Only diligence completion can change. Keep every required item." });
+    changes.checklist = checklist;
+  }
   if (buyBoxId !== undefined) {
+    if (buyBoxId !== null) {
+      const [box] = await db
+        .select()
+        .from(buyBoxesTable)
+        .where(and(eq(buyBoxesTable.id, buyBoxId), eq(buyBoxesTable.firm, principal(res).firm)));
+      if (!box) return void res.status(400).json({ error: "Unknown buy box." });
+    }
     changes.buyBoxId = buyBoxId;
-    if (buyBoxId !== deal.buyBoxId && !stage) changes.stage = unapprove;
   }
   if (spec) {
     const next = await prepare(spec as Obj);
-    changes.spec = next.spec;
-    changes.results = next.results;
-    changes.review = null;
-    changes.name = String((next.spec.deal as Obj).deal_name || deal.name).slice(0, 160);
-    changes.stage ??= unapprove;
+    Object.assign(changes, next, { name: String(next.spec.deal.deal_name || deal.name).slice(0, 160) });
   }
-  const [row] = await db.update(dealsTable).set(changes).where(open(req, res)).returning();
-  if (!row) res.status(409).json(CLOSED);
-  else res.json(present(row));
+  await save(req, res, deal, changes);
 });
 
 router.delete("/deals/:id", async (req, res) => {
-  const [signed] = await db.select({ id: signaturesTable.id }).from(signaturesTable).where(and(eq(signaturesTable.dealId, String(req.params.id)), eq(signaturesTable.firm, principal(res).firm))).limit(1);
-  if (signed) {
-    res.status(409).json({ error: "A deal with committee signatures cannot be deleted. Mark it Passed instead." });
-    return;
-  }
-  await db.delete(dealsTable).where(open(req, res));
-  res.status(204).end();
+  const status = await db.transaction(async (tx) => {
+    const [deal] = await tx.select().from(dealsTable).where(own(req, res)).for("update");
+    if (!deal) return 404;
+    if (deal.stage === "closed" || (await committeeCase(tx, deal, principal(res))).events.length) return 409;
+    await tx.delete(dealsTable).where(own(req, res));
+    return 204;
+  });
+  if (status === 204) res.status(status).end();
+  else res.status(status).json({ error: status === 404 ? "Deal not found." : "Signed or closed deals cannot be deleted." });
 });
 
 router.post("/deals/:id/underwrite", async (req, res) => {
@@ -232,14 +282,7 @@ router.post("/deals/:id/underwrite", async (req, res) => {
     return;
   }
   const { spec, results } = await prepare(deal.spec);
-  // Skip the write if the inputs were edited while the model was running.
-  const [row] = await db
-    .update(dealsTable)
-    .set({ spec, results, review: null, updatedAt: new Date() })
-    .where(and(open(req, res), sql`${dealsTable.spec} = ${JSON.stringify(deal.spec)}::jsonb`))
-    .returning();
-  if (!row) res.status(409).json({ error: "The deal changed while underwriting. Run it again." });
-  else res.json(present(row));
+  await save(req, res, deal, { spec, results });
 });
 
 router.get("/deals/:id/workbook", async (req, res) => {
@@ -249,7 +292,7 @@ router.get("/deals/:id/workbook", async (req, res) => {
     res.status(409).json({ error: "Underwrite the deal before exporting." });
     return;
   }
-  inspectInputs(deal.spec, true);
+  inspectInputs(deal.spec, true, deal.stage === "closed");
   const { results, workbook } = await underwrite(omitNullFields(deal.spec));
   // The skill's rule: a workbook that fails quality control is never delivered.
   if ((results.qc as Obj).status === "FAIL") {
@@ -267,18 +310,9 @@ router.post("/deals/:id/analyst", async (req, res) => {
     res.status(422).json({ error: "Underwrite the deal before asking for a review." });
     return;
   }
+  if (deal.stage === "closed") return void res.status(409).json(CLOSED);
   const review = await reviewDeal(deal.spec, deal.results);
-  // Only attach the review if the inputs it describes have not changed meanwhile.
-  const [row] = await db
-    .update(dealsTable)
-    .set({ review })
-    .where(and(open(req, res), sql`${dealsTable.spec} = ${JSON.stringify(deal.spec)}::jsonb`))
-    .returning();
-  if (!row) {
-    res.status(409).json({ error: "The deal changed during the review. Run it again." });
-    return;
-  }
-  res.json(present(row));
+  await save(req, res, deal, { review });
 });
 
 router.post("/intake", async (req, res) => {
@@ -296,11 +330,21 @@ router.post("/intake", async (req, res) => {
       if (key === "debt") spec.debt.perm = { ...blankSpec("").debt.perm, ...(value as Obj).perm };
     } else spec[key] = value;
   }
-  res.json({ spec, missing: missingInputs(spec), warnings: [...extracted.warnings, ...warnings, ...inspectInputs(spec, true)] });
+  res.json({
+    spec,
+    missing: missingInputs(spec),
+    warnings: [...extracted.warnings, ...warnings, ...inspectInputs(spec, true)],
+  });
 });
 
 router.get("/buy-boxes", async (_req, res) => {
-  res.json(await db.select().from(buyBoxesTable).where(eq(buyBoxesTable.firm, principal(res).firm)).orderBy(buyBoxesTable.name));
+  res.json(
+    await db
+      .select()
+      .from(buyBoxesTable)
+      .where(eq(buyBoxesTable.firm, principal(res).firm))
+      .orderBy(buyBoxesTable.name),
+  );
 });
 router.post("/buy-boxes", async (req, res) => {
   const body = CreateBuyBoxBody.safeParse(req.body);
@@ -308,21 +352,46 @@ router.post("/buy-boxes", async (req, res) => {
     res.status(400).json({ error: "Invalid buy box." });
     return;
   }
-  const [row] = await db.insert(buyBoxesTable).values({ ...body.data, id: randomUUID(), firm: principal(res).firm }).returning();
+  const [row] = await db
+    .insert(buyBoxesTable)
+    .values({ ...body.data, id: randomUUID(), firm: principal(res).firm })
+    .returning();
   res.status(201).json(row);
 });
 router.delete("/buy-boxes/:id", async (req, res) => {
   const { firm } = principal(res);
   const id = String(req.params.id);
-  await db.transaction(async (tx) => {
-    // Closed deals keep their reference; their signed snapshot holds the criteria.
-    await tx
-      .update(dealsTable)
-      .set({ buyBoxId: null, stage: unapprove })
-      .where(and(eq(dealsTable.buyBoxId, id), eq(dealsTable.firm, firm), ne(dealsTable.stage, "closed")));
-    await tx.delete(buyBoxesTable).where(and(eq(buyBoxesTable.id, id), eq(buyBoxesTable.firm, firm)));
-  });
-  res.status(204).end();
+  const status = await db
+    .transaction(
+      async (tx) => {
+        const [removed] = await tx
+          .delete(buyBoxesTable)
+          .where(and(eq(buyBoxesTable.id, id), eq(buyBoxesTable.firm, firm)))
+          .returning();
+        if (!removed) return 404;
+        const rows = await tx
+          .select()
+          .from(dealsTable)
+          .where(and(eq(dealsTable.buyBoxId, id), eq(dealsTable.firm, firm), ne(dealsTable.stage, "closed")))
+          .for("update");
+        const project = await register(tx, firm);
+        for (const d of rows) {
+          const { stage } = project({ ...d, buyBoxId: null });
+          await tx
+            .update(dealsTable)
+            .set({ buyBoxId: null, stage, updatedAt: nextVersion(d) })
+            .where(and(eq(dealsTable.id, d.id), eq(dealsTable.firm, firm)));
+        }
+        return 204;
+      },
+      { isolationLevel: "serializable" },
+    )
+    .catch((error) => {
+      if (isConflict(error)) return 409;
+      throw error;
+    });
+  if (status === 204) res.status(status).end();
+  else res.status(status).json({ error: status === 404 ? "Buy box not found." : stale });
 });
 
 export default router;

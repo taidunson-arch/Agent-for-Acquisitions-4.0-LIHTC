@@ -23,6 +23,7 @@ export * from './dealSpec';
 export * from './dealUpdate';
 export * from './dealUpdateSpec';
 export * from './dealUpdateStage';
+export * from './exceptionSummary';
 export * from './healthStatus';
 export * from './intakeDocument';
 export * from './intakeDraft';

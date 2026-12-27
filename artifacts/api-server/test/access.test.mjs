@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
@@ -28,6 +29,7 @@ async function call(user, method, path, body, headers = {}) {
   return { status: r.status, body: json ? await r.json() : null };
 }
 async function expect(status, name, method, path, body, headers) {
+  if (method === "PATCH" && !body.expectedUpdatedAt && status !== 403 && status !== 404) body = {...body, expectedUpdatedAt:(await get(path,name)).updatedAt};
   const r = await call(name && who[name], method, path, body, headers);
   assert.equal(r.status, status, `${name ?? "signed out"} ${method} ${path}: ${JSON.stringify(r.body)?.slice(0, 200)}`);
   return r.body;
@@ -37,14 +39,14 @@ const setRole = (name, role, by = "first") => expect(204, by, "POST", "/team", {
 
 async function sign(status, name, deal, action, override = {}) {
   const c = await get(`/deals/${deal}/committee`);
-  return expect(status, name, "POST", `/deals/${deal}/committee`, { action, revision: c.revision, last: c.events[0]?.id ?? "", note: `test ${action}`, ...override });
+  return expect(status, name, "POST", `/deals/${deal}/committee`, { action, revision: c.revision, last: c.events[0]?.id ?? "", note: `test ${action}`, acceptOverride:true, ...override });
 }
-/** A deal that passes the model's screens, so it can be approved. */
+/** A fully diligenced deal submitted as a justified exception. */
 async function approvable() {
   const deal = await expect(201, "analyst", "POST", "/deals", { templateId: "millrace-9pct-nc" });
   deal.spec.verdict_override = "Go";
-  deal.spec.verdict_override_reason = "test";
-  return expect(200, "analyst", "PATCH", `/deals/${deal.id}`, { spec: deal.spec });
+  deal.spec.verdict_override_reason = "Committed reserve funding covers the initial operating shortfall.";
+  return expect(200, "analyst", "PATCH", `/deals/${deal.id}`, { spec: deal.spec, checklist:deal.checklist.map(x=>({...x,done:true})) });
 }
 async function approve(id) {
   await sign(200, "analyst", id, "submit");
@@ -168,8 +170,8 @@ describe("three-person signature rule", () => {
   test("steps cannot be skipped, repeated by one person, or signed on stale data", async () => {
     const deal = await get(`/deals/${id}`);
     deal.spec.verdict_override = "Go";
-    deal.spec.verdict_override_reason = "test";
-    await expect(200, "analyst", "PATCH", `/deals/${id}`, { spec: deal.spec });
+    deal.spec.verdict_override_reason = "Committed reserve funding covers the initial operating shortfall.";
+    await expect(200, "analyst", "PATCH", `/deals/${id}`, { spec: deal.spec, checklist:deal.checklist.map(x=>({...x,done:true})) });
     await sign(403, "reviewer", id, "review");
     await sign(200, "analyst", id, "submit");
     await sign(403, "approver", id, "approve");
@@ -331,4 +333,200 @@ test('intake keeps a repairable draft when individual extracted fields are inval
     assert.equal(saved.results,null);
     assert.equal(saved.spec.credit.applicable_pct,undefined);
   } finally { delete globalThis.testExtraction; }
+});
+
+describe("signed case consistency", () => {
+  const reason = "Committed reserve funding covers the initial operating shortfall.";
+  const sample = () => ({
+    ...JSON.parse(readFileSync(here("../lihtc/assets/test_specs/millrace_commons_9pct.json"), "utf8")),
+    verdict_override: "Go",
+    verdict_override_reason: reason,
+  });
+  const create = (spec) => expect(201, "analyst", "POST", "/deals", { spec });
+  const patch = (id, body, status = 200) => expect(status, "analyst", "PATCH", `/deals/${id}`, body);
+  const complete = (d) => patch(d.id, { checklist: d.checklist.map((x) => ({ ...x, done: true })) });
+  test("missing records, legacy stages and replaced requirements", async () => {
+    await expect(404, "admin", "DELETE", "/deals/missing");
+    await expect(404, "admin", "DELETE", "/buy-boxes/missing");
+    const { id } = await create({ deal: { deal_name: "Older draft" } });
+    await db.query("update lihtc_deals set stage='ic_approved', checklist='[]' where id=$1", [id]);
+    const d = await get(`/deals/${id}`);
+    assert.equal(d.stage, "due_diligence");
+    assert.equal(d.checklist.length, 10);
+    assert.equal((await get("/deals")).find((x) => x.id === id).stage, d.stage);
+    assert.deepEqual((await get(`/deals/${id}/committee`)).allowed, ["submit"]);
+    await patch(id, { checklist: [] }, 422);
+    await patch(id, { checklist: d.checklist.map((x) => ({ ...x, title: "substitute" })) }, 422);
+    await sign(200, "analyst", id, "submit");
+    await sign(200, "reviewer", id, "return");
+  });
+  test("justification, diligence, separate exception decisions, reversions and mixed stage requests", async () => {
+    for (const text of [undefined, "  ", "test"])
+      await expect(422, "analyst", "POST", "/deals", { spec: { verdict_override: "Go", verdict_override_reason: text } });
+    const d = await create(sample());
+    const { id, spec } = d;
+    const path = `/deals/${id}`;
+    assert.equal(d.exception.model, "No-Go");
+    assert.equal(d.exception.effective, "Go");
+    assert.equal((await get("/deals", "viewer")).find((x) => x.id === id).exception.reason, "Restricted to the deal team");
+    assert.ok((await get("/portfolio")).exceptions.some((x) => x.reason === reason));
+    const c = await sign(200, "analyst", id, "submit");
+    assert.ok(c.blocks.some((x) => x.includes("diligence")));
+    await sign(403, "reviewer", id, "review");
+    await sign(200, "reviewer", id, "return");
+    const done = await complete(d);
+    const submitted = await sign(200, "analyst", id, "submit");
+    assert.equal(submitted.events[0].snapshot.exception.reason, reason);
+    await sign(422, "reviewer", id, "review", { acceptOverride: undefined });
+    await sign(200, "reviewer", id, "review");
+    await sign(422, "approver", id, "approve", { acceptOverride: false });
+    const approved = await sign(200, "approver", id, "approve");
+    assert.ok(approved.events.slice(0, 2).every((e) => e.note.includes("Accepted analyst override")));
+    await db.query("update lihtc_deals set stage='due_diligence' where id=$1", [id]);
+    assert.equal(await stageOf(id), "ic_approved");
+    for (const body of [
+      { stage: "passed" },
+      { stage: "ic_approved", spec },
+      { stage: "ic_approved", buyBoxId: null },
+      { stage: "screening", spec },
+    ])
+      await patch(id, body, 409);
+    assert.equal((await patch(id, { spec })).stage, "ic_approved");
+    assert.equal((await patch(id, { spec: { deal: { deal_name: "Incomplete" } } })).stage, "due_diligence");
+    assert.equal((await patch(id, { spec })).stage, "ic_approved");
+    const box = await expect(201, "admin", "POST", "/buy-boxes", {
+      name: "Test",
+      minDcr: 0,
+      maxDeferredFeePct: 100,
+      maxTdcPerUnit: 1e9,
+      minLpIrrPct: -100,
+    });
+    await patch(id, { buyBoxId: box.id });
+    assert.equal((await patch(id, { buyBoxId: null })).stage, "ic_approved");
+    await patch(id, { buyBoxId: box.id });
+    await expect(204, "admin", "DELETE", `/buy-boxes/${box.id}`);
+    assert.equal(await stageOf(id), "ic_approved");
+    await patch(id, { checklist: [] }, 422);
+    assert.equal((await patch(id, { checklist: d.checklist })).stage, "due_diligence");
+    await expect(409, "approver", "PATCH", path, { stage: "closed" });
+    assert.deepEqual((await get(`${path}/committee`)).allowed, ["submit"]);
+    await patch(id, { checklist: done.checklist });
+    d.results.tests.find((t) => t.id === "D1").status = "FAIL";
+    await db.query("update lihtc_deals set results=$1 where id=$2", [d.results, id]);
+    assert.ok((await get(`${path}/committee`)).blocks.some((x) => x.includes("Integrity")));
+    assert.equal((await get("/committee")).find((x) => x.dealId === id).stage, "due_diligence");
+  });
+  test("Passed survives checklist reversions and buy box deletion; reactivation requires submission", async () => {
+    const d = await create(sample());
+    const { id } = d;
+    const path = `/deals/${id}`;
+    const extra = { id: "local", category: "Other", title: "Local requirement", done: true };
+    await db.query("update lihtc_deals set checklist=checklist || $1::jsonb where id=$2", [JSON.stringify([extra]), id]);
+    const done = await complete(await get(path));
+    assert.deepEqual(done.checklist.at(-1), extra);
+    await approve(id);
+    const undone = done.checklist.map((x, i) => (i ? x : { ...x, done: false }));
+    await patch(id, { checklist: undone });
+    await patch(id, { stage: "passed" });
+    assert.equal((await patch(id, { checklist: done.checklist })).stage, "passed");
+    await expect(409, "approver", "PATCH", path, { stage: "closed" });
+    assert.equal((await get(`${path}/committee`)).status, "Passed");
+    assert.equal((await patch(id, { stage: "due_diligence" })).stage, "due_diligence");
+    assert.deepEqual((await get(`${path}/committee`)).allowed, ["submit"]);
+    await approve(id);
+    const box = await expect(201, "admin", "POST", "/buy-boxes", {
+      name: "Test",
+      minDcr: 0,
+      maxDeferredFeePct: 100,
+      maxTdcPerUnit: 1e9,
+      minLpIrrPct: -100,
+    });
+    await patch(id, { buyBoxId: box.id });
+    // A stored legacy Passed stage with no intervening register entry.
+    await db.query("update lihtc_deals set stage='passed' where id=$1", [id]);
+    await expect(204, "admin", "DELETE", `/buy-boxes/${box.id}`);
+    assert.equal(await stageOf(id), "passed");
+    await expect(409, "approver", "PATCH", path, { stage: "closed" });
+    assert.equal((await patch(id, { stage: "intake" })).stage, "intake");
+    assert.deepEqual((await get(`${path}/committee`)).allowed, ["submit"]);
+  });
+  test("legacy closed workbook can export without weakening new writes", async () => {
+    const d = await create(sample());
+    await db.query(
+      `update lihtc_deals set stage='closed',spec=jsonb_set(spec,'{verdict_override_reason}','"test"') where id=$1`,
+      [d.id],
+    );
+    const r = await fetch(base + `/deals/${d.id}/workbook`, { headers: { "x-test-user": who.analyst } });
+    assert.equal(r.status, 200);
+    assert.equal(
+      Buffer.from(await r.arrayBuffer())
+        .subarray(0, 2)
+        .toString(),
+      "PK",
+    );
+    await expect(422, "analyst", "POST", "/deals", { spec: { verdict_override: "Go", verdict_override_reason: "test" } });
+  });
+  test("closing serialization conflict returns a refresh message and keeps approval", async () => {
+    const d = await complete(await create(sample()));
+    await approve(d.id);
+    await db.query(`create function conflict_on_close() returns trigger language plpgsql as $$
+        begin raise exception 'simulated serialization failure' using errcode='40001'; end; $$;
+      create trigger test_close before update on lihtc_deals for each row
+      when (new.stage='closed') execute function conflict_on_close()`);
+    try {
+      const conflict = await expect(409, "approver", "PATCH", `/deals/${d.id}`, { stage: "closed" });
+      assert.match(conflict.error, /Refresh/);
+      assert.equal(await stageOf(d.id), "ic_approved");
+    } finally {
+      await db.query("drop trigger test_close on lihtc_deals; drop function conflict_on_close()");
+    }
+    const legacy = await create({ deal: { deal_name: "Legacy approval" } });
+    await db.query(
+      `insert into lihtc_signatures (id,firm,deal_id,action,actor,role,note,revision)
+      select 'old-approval',owner,id,'approve','prior','approver','signed before diligence','old' from lihtc_deals where id=$1`,
+      [legacy.id],
+    );
+    await db.query("update lihtc_deals set stage='ic_approved' where id=$1", [legacy.id]);
+    assert.equal(await stageOf(legacy.id), "due_diligence");
+    const c = await get(`/deals/${legacy.id}/committee`);
+    assert.deepEqual(c.allowed, ["submit"]);
+    assert.equal(c.events[0].note, "signed before diligence");
+  });
+  test("simultaneous slow saves cannot overwrite each other", async () => {
+    const d = await create({ deal: { deal_name: "Before" } });
+    const path = `/deals/${d.id}`;
+    const requests = ["One", "Two"].map((name) => {
+      const spec = sample();
+      spec.deal.deal_name = name;
+      return call(who.analyst, "PATCH", path, { spec, expectedUpdatedAt: d.updatedAt });
+    });
+    const results = await Promise.all(requests);
+    assert.deepEqual(results.map((x) => x.status).sort(), [200, 409]);
+    assert.match(results.find((x) => x.status === 409).body.error, /Refresh/);
+    assert.equal((await get(path)).name, results.find((x) => x.status === 200).body.name);
+    assert.equal((await call(who.analyst, "PATCH", path, { stage: "passed" })).status, 409);
+  });
+  test("closing and rerunning both detect vintage changes", async (t) => {
+    const now = Date.now(),
+      day = 86400000;
+    t.mock.timers.enable({ apis: ["Date"], now });
+    const spec = sample();
+    spec.assumption_vintage.date = new Date(now - 89 * day).toISOString().slice(0, 10);
+    const d = await complete(await create(spec));
+    const status = (d) => d.results.tests.find((x) => x.id === "F1").status;
+    assert.equal(status(d), "PASS");
+    await approve(d.id);
+    const path = `/deals/${d.id}`;
+    t.mock.timers.setTime(now + 3 * day);
+    await expect(409, "approver", "PATCH", path, { stage: "closed" });
+    assert.equal(status(await get(path)), "WARN");
+    assert.equal(await stageOf(d.id), "due_diligence");
+    assert.deepEqual((await get(`${path}/committee`)).allowed, ["submit"]);
+    await approve(d.id);
+    t.mock.timers.setTime(now);
+    const rerun = await expect(200, "analyst", "POST", `${path}/underwrite`);
+    assert.equal(status(rerun), "PASS");
+    assert.equal(rerun.stage, "due_diligence");
+    assert.equal((await get(`${path}/committee`)).events.length, 6);
+  });
 });

@@ -155,6 +155,7 @@ components:
         dimensions: { type: array, items: { $ref: "#/components/schemas/PortfolioDimension" } }
         notUnderwritten: { type: integer }
         passed: { type: integer }
+        exceptions: { type: array, items: { $ref: "#/components/schemas/ExceptionSummary" } }
         qcFailed: { type: integer }
     Template:
       type: object
@@ -182,6 +183,7 @@ components:
         buyBoxId: { type: ["string", "null"] }
         spec: { type: object, additionalProperties: true }
         results: { type: ["object", "null"], additionalProperties: true }
+        exception: { $ref: "#/components/schemas/ExceptionSummary" }
         inputWarnings: { type: array, items: { type: string } }
         missing: { type: array, items: { type: string } }
         checklist: { type: array, items: { $ref: "#/components/schemas/ChecklistItem" } }
@@ -196,10 +198,11 @@ components:
     DealUpdate:
       type: object
       properties:
+        expectedUpdatedAt: { type: string }
         stage: { type: string, enum: [intake, screening, underwriting, loi, due_diligence, ic_approved, closed, passed] }
         buyBoxId: { type: ["string", "null"] }
         spec: { type: object, additionalProperties: true }
-        checklist: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/ChecklistItem" } }
+        checklist: { type: array, maxItems: 110, items: { $ref: "#/components/schemas/ChecklistItem" } }
     IntakeInput:
       type: object
       required: [documents]
@@ -277,10 +280,20 @@ components:
       properties:
         members: { type: array, items: { $ref: "#/components/schemas/Member" } }
         activity: { type: array, items: { $ref: "#/components/schemas/Activity" } }
+    ExceptionSummary:
+      type: object
+      required: [name, model, requested, reason, effective]
+      properties:
+        name: { type: string }
+        model: { type: string }
+        requested: { type: string }
+        effective: { type: string }
+        reason: { type: string }
     CommitteeItem:
       type: object
       required: [dealId, name, stage, status]
       properties:
+        exception: { $ref: "#/components/schemas/ExceptionSummary" }
         dealId: { type: string }
         name: { type: string }
         stage: { type: string }
@@ -301,6 +314,7 @@ components:
       type: object
       required: [revision, status, blocks, allowed, events]
       properties:
+        updatedAt: { type: string }
         revision: { type: string }
         status: { type: string }
         blocks: { type: array, items: { type: string } }
@@ -310,6 +324,7 @@ components:
       type: object
       required: [action, revision, last, note]
       properties:
+        acceptOverride: { type: boolean }
         action: { type: string, enum: [submit, review, approve, return] }
         revision: { type: string }
         last: { type: string }

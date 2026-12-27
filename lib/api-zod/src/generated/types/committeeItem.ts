@@ -5,8 +5,10 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ExceptionSummary } from './exceptionSummary';
 
 export interface CommitteeItem {
+  exception?: ExceptionSummary;
   dealId: string;
   name: string;
   stage: string;

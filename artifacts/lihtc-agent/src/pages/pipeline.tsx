@@ -1,9 +1,10 @@
+import { Decision } from "@/components/deal/verdict";
 import { useQueryClient } from "@tanstack/react-query";
-import { getListDealsQueryKey, getListTemplatesQueryKey, useCreateDeal, useListDeals, useListTemplates, useUpdateDeal } from "@workspace/api-client-react";
+import { getListDealsQueryKey, getListTemplatesQueryKey, getGetDealQueryKey, getListCommitteeQueryKey, useCreateDeal, useListDeals, useListTemplates, useUpdateDeal } from "@workspace/api-client-react";
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { PageHead } from "@/components/shell";
-import { Btn, ErrorState, Section, Sk, Verdict } from "@/components/ui-kit";
+import { Btn, ErrorState, Section, Sk } from "@/components/ui-kit";
 import { useToast } from "@/hooks/use-toast";
 import { head } from "@/lib/deal";
 import { useAccess } from "@/lib/identity";
@@ -62,17 +63,17 @@ export default function Pipeline() {
                     <td>{usd(head(d).ANNUAL_CREDIT, true)}</td>
                     <td>{mult(head(d).DCR_MIN)}</td>
                     <td>
-                      {!canEdit || d.stage === "closed" ? STAGE_LABEL[d.stage] : (
+                      {!canEdit || d.stage === "closed" || d.stage === "ic_approved" ? STAGE_LABEL[d.stage] : (
                       <select className="field !w-auto !py-1" aria-label={`Stage for ${d.name}`} value={d.stage}
-                        onChange={(e) => update.mutate({ id: d.id, data: { stage: e.target.value as any } }, {
-                          onSuccess: () => client.invalidateQueries({ queryKey: getListDealsQueryKey() }),
-                          onError: (err) => toast({ title: errorText(err), variant: "destructive" }),
+                        onChange={(e) => update.mutate({ id: d.id, data: { expectedUpdatedAt:d.updatedAt, stage: e.target.value as any } }, {
+                          onSuccess: (saved) => {client.setQueryData(getGetDealQueryKey(d.id),saved); client.invalidateQueries({queryKey:getListCommitteeQueryKey()}); client.invalidateQueries({queryKey:getListDealsQueryKey()});},
+                          onError: (err) => {client.invalidateQueries({queryKey:getListDealsQueryKey()}); toast({ title: errorText(err), variant: "destructive" });},
                         })}>
                         {STAGES.filter((s) => s === d.stage || (s !== "ic_approved" && s !== "closed")).map((s) => <option key={s} value={s}>{STAGE_LABEL[s]}</option>)}
                       </select>
                       )}
                     </td>
-                    <td><Verdict v={d.results ? head(d).VERDICT : "Draft"} /></td>
+                    <td><Decision deal={d} /></td>
                   </tr>
                 ))}
               </tbody>

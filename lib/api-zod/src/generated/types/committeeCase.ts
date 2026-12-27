@@ -9,6 +9,7 @@ import type { CommitteeCaseAllowedItem } from './committeeCaseAllowedItem';
 import type { Signature } from './signature';
 
 export interface CommitteeCase {
+  updatedAt?: string;
   revision: string;
   status: string;
   blocks: string[];

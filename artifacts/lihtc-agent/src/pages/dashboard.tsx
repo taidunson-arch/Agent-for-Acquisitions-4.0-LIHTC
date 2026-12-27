@@ -1,7 +1,8 @@
+import { Decision } from "@/components/deal/verdict";
 import { useListDeals } from "@workspace/api-client-react";
 import { Link } from "wouter";
 import { PageHead } from "@/components/shell";
-import { Btn, Empty, ErrorState, Section, Sk, Stat, Verdict } from "@/components/ui-kit";
+import { Btn, Empty, ErrorState, Section, Sk, Stat } from "@/components/ui-kit";
 import { head } from "@/lib/deal";
 import { useAccess } from "@/lib/identity";
 import { num, STAGES, STAGE_LABEL, usd } from "@/lib/fmt";
@@ -15,8 +16,8 @@ export default function Dashboard() {
   const live = deals.filter((d) => d.stage !== "passed");
   const total = (key: string) => live.reduce((s, d) => s + (head(d)[key] || 0), 0);
   const units = live.reduce((s, d) => s + ((d.spec as any).deal?.total_units || 0), 0);
-  const count = (v: string) => live.filter((d) => head(d).VERDICT === v).length;
-  const attention = live.filter((d) => !d.results || head(d).VERDICT !== "Go");
+  const count = (v: string) => live.filter((d) => (head(d).MODEL_VERDICT ?? head(d).VERDICT) === v).length;
+  const attention = live.filter((d) => !d.results || !!d.exception || (head(d).MODEL_VERDICT ?? head(d).VERDICT) !== "Go");
   return (
     <>
       <PageHead kicker="Command center" title="Affordable portfolio" />
@@ -24,7 +25,7 @@ export default function Dashboard() {
         <Stat label="Active deals" value={num(live.length)} sub={`${num(units)} units`} />
         <Stat label="Total development cost" value={usd(total("TDC_TOTAL"), true)} />
         <Stat label="Tax credit equity" value={usd(total("TOTAL_TC_EQUITY"), true)} sub={`${usd(total("ANNUAL_CREDIT"), true)} annual credit`} />
-        <Stat label="Go · Conditional · No-Go" value={`${count("Go")} · ${count("Conditional")} · ${count("No-Go")}`} />
+        <Stat label="Model: Go · Conditional · No-Go" value={`${count("Go")} · ${count("Conditional")} · ${count("No-Go")}`} />
       </div>
       {!deals.length ? (
         <div className="panel">
@@ -42,7 +43,7 @@ export default function Dashboard() {
                     {d.results ? `${head(d).FAIL_COUNT} fail · ${head(d).WARN_COUNT} warn` : "Inputs incomplete"}
                   </div>
                 </div>
-                {d.results ? <Verdict v={head(d).VERDICT} /> : <Verdict v="Draft" />}
+                <Decision deal={d} />
               </Link>
             ))}
             {!attention.length && <p className="p-4 text-sm">Every active deal is a Go.</p>}

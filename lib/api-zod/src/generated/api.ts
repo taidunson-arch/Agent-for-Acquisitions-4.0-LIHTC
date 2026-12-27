@@ -42,6 +42,13 @@ export const GetPortfolioResponse = zod.object({
 })),
   "notUnderwritten": zod.int(),
   "passed": zod.int(),
+  "exceptions": zod.array(zod.object({
+  "name": zod.string(),
+  "model": zod.string(),
+  "requested": zod.string(),
+  "effective": zod.string(),
+  "reason": zod.string()
+})).optional(),
   "qcFailed": zod.int()
 })
 
@@ -70,6 +77,13 @@ export const ListDealsResponseItem = zod.object({
   "buyBoxId": zod.string().nullish(),
   "spec": zod.record(zod.string(), zod.unknown()),
   "results": zod.record(zod.string(), zod.unknown()).nullish(),
+  "exception": zod.object({
+  "name": zod.string(),
+  "model": zod.string(),
+  "requested": zod.string(),
+  "effective": zod.string(),
+  "reason": zod.string()
+}).optional(),
   "inputWarnings": zod.array(zod.string()).optional(),
   "missing": zod.array(zod.string()).optional(),
   "checklist": zod.array(zod.object({
@@ -109,6 +123,13 @@ export const CreateDealResponse = zod.object({
   "buyBoxId": zod.string().nullish(),
   "spec": zod.record(zod.string(), zod.unknown()),
   "results": zod.record(zod.string(), zod.unknown()).nullish(),
+  "exception": zod.object({
+  "name": zod.string(),
+  "model": zod.string(),
+  "requested": zod.string(),
+  "effective": zod.string(),
+  "reason": zod.string()
+}).optional(),
   "inputWarnings": zod.array(zod.string()).optional(),
   "missing": zod.array(zod.string()).optional(),
   "checklist": zod.array(zod.object({
@@ -141,6 +162,13 @@ export const GetDealResponse = zod.object({
   "buyBoxId": zod.string().nullish(),
   "spec": zod.record(zod.string(), zod.unknown()),
   "results": zod.record(zod.string(), zod.unknown()).nullish(),
+  "exception": zod.object({
+  "name": zod.string(),
+  "model": zod.string(),
+  "requested": zod.string(),
+  "effective": zod.string(),
+  "reason": zod.string()
+}).optional(),
   "inputWarnings": zod.array(zod.string()).optional(),
   "missing": zod.array(zod.string()).optional(),
   "checklist": zod.array(zod.object({
@@ -164,11 +192,12 @@ export const updateDealBodyChecklistItemTitleMax = 300;
 
 export const updateDealBodyChecklistItemCategoryMax = 80;
 
-export const updateDealBodyChecklistMax = 100;
+export const updateDealBodyChecklistMax = 110;
 
 
 
 export const UpdateDealBody = zod.object({
+  "expectedUpdatedAt": zod.string().optional(),
   "stage": zod.enum(['intake', 'screening', 'underwriting', 'loi', 'due_diligence', 'ic_approved', 'closed', 'passed']).optional(),
   "buyBoxId": zod.string().nullish(),
   "spec": zod.record(zod.string(), zod.unknown()).optional(),
@@ -195,6 +224,13 @@ export const UpdateDealResponse = zod.object({
   "buyBoxId": zod.string().nullish(),
   "spec": zod.record(zod.string(), zod.unknown()),
   "results": zod.record(zod.string(), zod.unknown()).nullish(),
+  "exception": zod.object({
+  "name": zod.string(),
+  "model": zod.string(),
+  "requested": zod.string(),
+  "effective": zod.string(),
+  "reason": zod.string()
+}).optional(),
   "inputWarnings": zod.array(zod.string()).optional(),
   "missing": zod.array(zod.string()).optional(),
   "checklist": zod.array(zod.object({
@@ -234,6 +270,13 @@ export const UnderwriteDealResponse = zod.object({
   "buyBoxId": zod.string().nullish(),
   "spec": zod.record(zod.string(), zod.unknown()),
   "results": zod.record(zod.string(), zod.unknown()).nullish(),
+  "exception": zod.object({
+  "name": zod.string(),
+  "model": zod.string(),
+  "requested": zod.string(),
+  "effective": zod.string(),
+  "reason": zod.string()
+}).optional(),
   "inputWarnings": zod.array(zod.string()).optional(),
   "missing": zod.array(zod.string()).optional(),
   "checklist": zod.array(zod.object({
@@ -266,6 +309,13 @@ export const ReviewDealResponse = zod.object({
   "buyBoxId": zod.string().nullish(),
   "spec": zod.record(zod.string(), zod.unknown()),
   "results": zod.record(zod.string(), zod.unknown()).nullish(),
+  "exception": zod.object({
+  "name": zod.string(),
+  "model": zod.string(),
+  "requested": zod.string(),
+  "effective": zod.string(),
+  "reason": zod.string()
+}).optional(),
   "inputWarnings": zod.array(zod.string()).optional(),
   "missing": zod.array(zod.string()).optional(),
   "checklist": zod.array(zod.object({
@@ -339,6 +389,13 @@ export const SetMemberResponse = zod.void()
 
 
 export const ListCommitteeResponseItem = zod.object({
+  "exception": zod.object({
+  "name": zod.string(),
+  "model": zod.string(),
+  "requested": zod.string(),
+  "effective": zod.string(),
+  "reason": zod.string()
+}).optional(),
   "dealId": zod.string(),
   "name": zod.string(),
   "stage": zod.string(),
@@ -352,6 +409,7 @@ export const GetCommitteeCaseParams = zod.object({
 })
 
 export const GetCommitteeCaseResponse = zod.object({
+  "updatedAt": zod.string().optional(),
   "revision": zod.string(),
   "status": zod.string(),
   "blocks": zod.array(zod.string()),
@@ -379,6 +437,7 @@ export const signCommitteeBodyNoteMax = 4000;
 
 
 export const SignCommitteeBody = zod.object({
+  "acceptOverride": zod.boolean().optional(),
   "action": zod.enum(['submit', 'review', 'approve', 'return']),
   "revision": zod.string(),
   "last": zod.string(),
@@ -386,6 +445,7 @@ export const SignCommitteeBody = zod.object({
 })
 
 export const SignCommitteeResponse = zod.object({
+  "updatedAt": zod.string().optional(),
   "revision": zod.string(),
   "status": zod.string(),
   "blocks": zod.array(zod.string()),

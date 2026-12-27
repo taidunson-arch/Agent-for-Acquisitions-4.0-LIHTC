@@ -10,10 +10,11 @@ import type { DealUpdateSpec } from './dealUpdateSpec';
 import type { DealUpdateStage } from './dealUpdateStage';
 
 export interface DealUpdate {
+  expectedUpdatedAt?: string;
   stage?: DealUpdateStage;
   /** @nullable */
   buyBoxId?: string | null;
   spec?: DealUpdateSpec;
-  /** @maxItems 100 */
+  /** @maxItems 110 */
   checklist?: ChecklistItem[];
 }

@@ -8,6 +8,7 @@
 import type { ChecklistItem } from './checklistItem';
 import type { DealResults } from './dealResults';
 import type { DealSpec } from './dealSpec';
+import type { ExceptionSummary } from './exceptionSummary';
 
 export interface Deal {
   id: string;
@@ -18,6 +19,7 @@ export interface Deal {
   spec: DealSpec;
   /** @nullable */
   results?: DealResults;
+  exception?: ExceptionSummary;
   inputWarnings?: string[];
   missing?: string[];
   checklist: ChecklistItem[];

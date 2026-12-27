@@ -31,6 +31,14 @@ export interface PortfolioDimension {
   buckets: PortfolioBucket[];
 }
 
+export interface ExceptionSummary {
+  name: string;
+  model: string;
+  requested: string;
+  effective: string;
+  reason: string;
+}
+
 export interface Portfolio {
   dealsCounted: number;
   totalTdc: number;
@@ -39,6 +47,7 @@ export interface Portfolio {
   dimensions: PortfolioDimension[];
   notUnderwritten: number;
   passed: number;
+  exceptions?: ExceptionSummary[];
   qcFailed: number;
 }
 
@@ -75,6 +84,7 @@ export interface Deal {
   spec: DealSpec;
   /** @nullable */
   results?: DealResults;
+  exception?: ExceptionSummary;
   inputWarnings?: string[];
   missing?: string[];
   checklist: ChecklistItem[];
@@ -109,11 +119,12 @@ export const DealUpdateStage = {
 export type DealUpdateSpec = { [key: string]: unknown };
 
 export interface DealUpdate {
+  expectedUpdatedAt?: string;
   stage?: DealUpdateStage;
   /** @nullable */
   buyBoxId?: string | null;
   spec?: DealUpdateSpec;
-  /** @maxItems 100 */
+  /** @maxItems 110 */
   checklist?: ChecklistItem[];
 }
 
@@ -220,6 +231,7 @@ export interface Team {
 }
 
 export interface CommitteeItem {
+  exception?: ExceptionSummary;
   dealId: string;
   name: string;
   stage: string;
@@ -254,6 +266,7 @@ export const CommitteeCaseAllowedItem = {
 } as const;
 
 export interface CommitteeCase {
+  updatedAt?: string;
   revision: string;
   status: string;
   blocks: string[];
@@ -272,6 +285,7 @@ export const SignatureInputAction = {
 } as const;
 
 export interface SignatureInput {
+  acceptOverride?: boolean;
   action: SignatureInputAction;
   revision: string;
   last: string;

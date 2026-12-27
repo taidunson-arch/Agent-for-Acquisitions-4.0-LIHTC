@@ -261,7 +261,13 @@ export function omitNullFields(spec: Record<string, unknown>) {
 }
 
 /** Read old deals without throwing. On new writes reject invalid values before any model work. */
-export function inspectInputs(spec: Record<string, any>, strict = false) {
+export function justified(reason: unknown) {
+  if (typeof reason !== "string") return false;
+  const words = reason.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  return new Set(words).size >= 4 && words.join("").length >= 20;
+}
+
+export function inspectInputs(spec: Record<string, any>, strict = false, historicalExport = false) {
   const errors: string[] = [],
     warnings: string[] = [];
   function check(value: unknown, rule: Shape, path: string): void {
@@ -289,6 +295,8 @@ export function inspectInputs(spec: Record<string, any>, strict = false) {
       }
   }
   check(spec, shape, "");
+  if (!historicalExport && spec.verdict_override && !justified(spec.verdict_override_reason))
+    errors.push("verdict_override_reason: explain the exception with at least four distinct words and 20 letters or digits.");
   if (errors.length && strict) throw new SpecError([...errors, ...warnings]);
   if (
     spec.operations?.opex_y1_total != null &&

@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ExceptionSummary } from './exceptionSummary';
 import type { PortfolioDimension } from './portfolioDimension';
 import type { VerdictShare } from './verdictShare';
 
@@ -16,5 +17,6 @@ export interface Portfolio {
   dimensions: PortfolioDimension[];
   notUnderwritten: number;
   passed: number;
+  exceptions?: ExceptionSummary[];
   qcFailed: number;
 }
